@@ -1,0 +1,46 @@
+name: Backtest variants
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: backtest-variants
+  cancel-in-progress: true
+
+jobs:
+  variants:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -U yfinance pandas numpy
+
+      - name: Run variant backtest
+        run: python backtest_variants.py
+
+      - name: Commit variants.json
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add variants.json
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "chore: variant backtest $(TZ=Asia/Kolkata date +'%Y-%m-%d')"
+          for i in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then exit 0; fi
+            git rebase --abort 2>/dev/null || true
+            sleep 10
+          done
+          exit 1
