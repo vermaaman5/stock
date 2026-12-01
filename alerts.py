@@ -94,7 +94,13 @@ def pct(a, b):
     return (a / b - 1) * 100 if a and b else None
 
 
+CANDLE = {"hammer": ("Hammer", True), "bull_engulf": ("Bullish engulfing", True),
+          "hanging_man": ("Hanging man", False), "shooting_star": ("Shooting star", False),
+          "bear_engulf": ("Bearish engulfing", False)}
+
+
 def tech(p):
+    """Same rules as techOf() in index.html: Oversold is the only buy setup."""
     x = (p or {}).get("tech")
     if not x:
         return None
@@ -108,22 +114,25 @@ def tech(p):
     setup = None
     if x.get("lo20") and c < x["lo20"] and v >= 1.5:
         setup = "Breakdown"
-    elif x.get("hi20") and c > x["hi20"] and v >= 1.5 and (not dma50 or c > dma50):
-        setup = "Breakout"
+    elif dma200 and c > dma200 and rsi is not None and rsi < 35:
+        setup = "Oversold"
     elif trend == "up" and rsi is not None and 38 <= rsi <= 55 and (
             (d20 is not None and abs(d20) <= 2.5) or (d50 is not None and abs(d50) <= 2.5)):
         setup = "Pullback"
-    elif dma200 and c > dma200 and rsi is not None and rsi < 35:
-        setup = "Oversold"
+    elif x.get("hi20") and c > x["hi20"] and v >= 1.5 and (not dma50 or c > dma50):
+        setup = "Breakout"
     elif (rsi is not None and rsi > 75) or (d20 is not None and d20 > 12):
         setup = "Extended"
     atr = x.get("atr14")
     plan = None
-    if setup in ("Breakout", "Pullback", "Oversold") and atr:
+    if setup == "Oversold" and atr:
         stop = c - 2 * atr
-        plan = (stop, c + 2 * (c - stop))
+        plan = (stop, c + 3 * (c - stop))
+    cdl = [(n, False) for n in x.get("candles", [])] + [(n, True) for n in x.get("candles_conf", [])]
+    bull = [CANDLE[n][0] + (" ✓" if cf else "") for n, cf in cdl if n in CANDLE and CANDLE[n][1]]
+    bear = [CANDLE[n][0] + (" ✓" if cf else "") for n, cf in cdl if n in CANDLE and not CANDLE[n][1]]
     return {"c": c, "trend": trend, "setup": setup, "rsi": rsi, "rs": x.get("rs_3m"), "vr": v,
-            "d200": d200, "plan": plan}
+            "d200": d200, "plan": plan, "bull": bull, "bear": bear}
 
 
 def close_date(prices):
@@ -160,9 +169,11 @@ def prices_alert():
     lines = [f"<b>📊 Market close {esc(nd or new.get('updated_at_readable', ''))}</b>"]
 
     n = (new.get("index") or {}).get("NIFTY")
+    red = False
     if n and n.get("dma50") and n.get("dma200"):
         a50, a200 = n["cmp"] > n["dma50"], n["cmp"] > n["dma200"]
-        mood = "🟢 Risk-on" if a50 and a200 else "🔴 Risk-off — size down" if not a50 and not a200 else "🟡 Mixed — be selective"
+        red = not a50 and not a200
+        mood = "🟢 Risk-on" if a50 and a200 else "🔴 Risk-off — no buy signals" if red else "🟡 Mixed — be selective"
         lines.append(f"Nifty {n['cmp']:,.0f} ({n.get('change_pct', 0):+.2f}%) · {mood}")
 
     # Holdings
@@ -185,8 +196,8 @@ def prices_alert():
                 why.append(f"hit target {inr(s['target'])}")
             if p.get("change_pct", 0) <= -5:
                 why.append(f"down {p['change_pct']:.1f}% today")
-            if k and k["setup"] in ("Breakout",) and (not k0 or k0["setup"] != "Breakout"):
-                why.append("breakout on volume — trail your stop")
+            if k and k["bear"]:
+                why.append(", ".join(k["bear"]) + " — tighten stop / book part")
             if why:
                 hl.append(f"• <b>{esc(t)}</b> {inr(p['cmp'])}: " + "; ".join(why))
         lines.append("\n<b>💼 Your holdings</b>")
@@ -205,29 +216,38 @@ def prices_alert():
                              f"({(val / inv - 1) * 100:+.1f}%)")
         lines += hl or ["• Nothing new. No breakdowns, SL hits or 200 DMA breaks."]
 
-    # New long setups (not the same setup yesterday), strongest relative strength first
-    longs = []
+    # Buy setups: Oversold only (the one rule that passed the out-of-sample test), market not red
+    buys, watch, bullc = [], [], []
     for t, p in P.items():
         k = tech(p)
-        if not k or k["setup"] not in ("Breakout", "Pullback", "Oversold"):
+        if not k:
             continue
         k0 = tech(O.get(t))
-        if k0 and k0["setup"] == k["setup"]:
-            continue
-        if k["setup"] != "Oversold" and (k["rs"] is None or k["rs"] < 0):
-            continue
-        longs.append((k["rs"] or -99, t, k))
-    longs.sort(reverse=True)
-    lines.append(f"\n<b>🚀 New long setups ({len(longs)})</b>")
-    for _, t, k in longs[:10]:
+        if k["setup"] == "Oversold" and not (k0 and k0["setup"] == "Oversold"):
+            buys.append((k["rs"] if k["rs"] is not None else -99, t, k))
+        elif k["setup"] == "Pullback" and not (k0 and k0["setup"] == "Pullback") and (k["rs"] or -1) > 0:
+            watch.append((k["rs"], t))
+        if k["bull"] and (k["d200"] or -1) > 0:
+            bullc.append((k["rs"] if k["rs"] is not None else -99, t, k))
+    buys.sort(reverse=True)
+    watch.sort(reverse=True)
+    bullc.sort(reverse=True)
+    lines.append(f"\n<b>🎯 Buy setups — oversold above 200 DMA ({len(buys)})</b>")
+    if red:
+        lines.append("• Market is red — skip new buys (every setup lost money in red markets in the backtest).")
+    elif not buys:
+        lines.append("• None today.")
+    for _, t, k in ([] if red else buys[:10]):
         st, tg = k["plan"]
         held = " (held)" if t in HELD else ""
-        lines.append(f"• <b>{esc(t)}</b>{held} {k['setup']} {inr(k['c'])} · RS {k['rs']:+.0f} · "
-                     f"stop {inr(st)} · target {inr(tg)}")
-    if not longs:
-        lines.append("• None today with positive relative strength.")
-    elif len(longs) > 10:
-        lines.append(f"• +{len(longs) - 10} more on the dashboard")
+        candle = f" · {', '.join(k['bull'])}" if k["bull"] else ""
+        lines.append(f"• <b>{esc(t)}</b>{held} {inr(k['c'])} · RSI {k['rsi']:.0f} · stop {inr(st)} · "
+                     f"target {inr(tg)} (3R, max 40d){candle}")
+    if watch:
+        lines.append(f"\n<b>👀 Watch — new pullbacks beating Nifty</b>: " + ", ".join(esc(t) for _, t in watch[:10]))
+    if bullc:
+        lines.append(f"\n<b>🕯 Bullish candles above 200 DMA</b>: " +
+                     ", ".join(f"{esc(t)} ({', '.join(k['bull'])})" for _, t, k in bullc[:10]))
 
     # New breakdowns in coverage (excluding holdings, already above)
     bd = [t for t, p in P.items() if t not in HELD and (tech(p) or {}).get("setup") == "Breakdown"
