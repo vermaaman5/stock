@@ -494,14 +494,15 @@ td.num, th.num { text-align:right; white-space:nowrap; }
             <input class="si" type="text" id="tc-q" placeholder="Search…" oninput="renderTechnicals()">
           </div>
           <select id="tc-setup" onchange="renderTechnicals()">
-            <option value="long">Long setups</option>
-            <option value="all">All stocks</option>
-            <option value="Breakout">Breakouts</option>
-            <option value="Pullback">Pullbacks</option>
-            <option value="Oversold">Oversold in uptrend</option>
+            <option value="long">Buy setups (Oversold)</option>
+            <option value="Pullback">Watch: pullbacks</option>
+            <option value="bullc">Bullish candles</option>
+            <option value="bearc">Bearish candles</option>
+            <option value="Breakout">Breakouts (info)</option>
             <option value="Breakdown">Breakdowns</option>
             <option value="Extended">Extended</option>
             <option value="down">Downtrends</option>
+            <option value="all">All stocks</option>
           </select>
           <select id="tc-scope" onchange="renderTechnicals()">
             <option value="all">All coverage</option>
@@ -515,12 +516,12 @@ td.num, th.num { text-align:right; white-space:nowrap; }
           <thead><tr>
             <th>Ticker</th><th class="num">CMP ₹</th><th class="num">Today</th><th>60 days</th><th>Trend</th>
             <th class="num">vs 20 / 50 / 200 DMA</th><th class="num">RSI</th><th class="num">RS 3M</th><th class="num">Vol ×</th><th class="num">ATR</th>
-            <th>Setup</th><th>Plan: stop · target · qty</th>
+            <th>Setup</th><th>Candle</th><th>Plan: stop · 3R target · qty</th>
           </tr></thead>
           <tbody id="tc-body"></tbody>
         </table>
       </div>
-      <div class="pf-note">Breakout: close above the prior 20-day high on 1.5× average volume, above the 50 DMA. Pullback: uptrend (price &gt; 50 DMA &gt; 200 DMA), within 2.5% of the 20 or 50 DMA, RSI 38–55. Oversold: above the 200 DMA with RSI under 35. Plan: stop 2×ATR below the close, target at 2R, quantity sized so a stop-out loses your risk per trade (capped at 25% of capital). RS 3M = stock's 3-month return minus Nifty's. End-of-day data; check the live chart before acting.</div>
+      <div class="pf-note"><b>Buy setup:</b> Oversold — above the 200 DMA with RSI under 35, and only when the market bar isn’t red. It was the only rule that beat random entries in both 2022–24 and 2025–26. <b>Plan:</b> buy near the next open, stop 2×ATR below today’s close, target 3× the risk (or trail a stop 3×ATR below the highest close), exit after 40 days if neither is hit; quantity sized so a stop-out loses your risk per trade (capped at 25% of capital). <b>Pullback</b> = watch (small edge, broke even in 2025–26). <b>Breakout</b> = momentum info only (no edge vs random). <b>Candles</b>: ✓ means confirmed by the next day’s close; hover a candle for its backtested record. Bearish candles on stocks you hold are exit warnings, not short signals. End-of-day data; check the live chart before acting.</div>
     </div>
   </div>
 
@@ -1643,6 +1644,7 @@ function pfRows() {
     if (!r.cs.notes || age > 90) f('b-low', 'Review thesis', 1, !r.cs.notes ? 'No thesis written for a stock you own' : 'Thesis is ' + age + ' days old');
     if (!r.cs.sl && r.cmp !== null) f('b-low', 'No SL', 1, 'No stop loss set in Coverage');
     const tk = techOf(r.h.ticker);
+    if (tk && tk.bearC) { const bc = tk.cdl.filter(z => CANDLE[z.n] && !CANDLE[z.n].bull); f('b-medium', bc.map(z => CANDLE[z.n].label + (z.conf ? ' ✓' : '')).join(', '), 2, bc.map(z => CANDLE[z.n].label + (z.conf ? ' confirmed' : ' today (unconfirmed)')).join(', ') + ' — tighten your stop or book part'); }
     if (tk && tk.setup === 'Breakdown') f('b-high', 'Breakdown', 3, 'Closed below its 20-day low on ' + tk.x.vol_ratio + '× volume');
     else if (tk && tk.d200 !== null && tk.d200 < 0) f('b-medium', 'Below 200 DMA', 2, 'Trading ' + Math.abs(tk.d200).toFixed(1) + '% below the 200-day average');
     const eq = eqAnalyse(r.h.ticker);
@@ -2005,7 +2007,7 @@ function migrateTickers() {
 // TECHNICALS (swing trading)
 // ═══════════════════════════════════════════════
 let indexData = {};
-let swing = { capital: 1000000, risk: 1 };
+let swing = { capital: 1000000, risk: 0.5 };
 function loadSwing() {
   try { swing = Object.assign(swing, JSON.parse(localStorage.getItem('mkts_swing') || '{}')); } catch(e) {}
   document.getElementById('sw-cap').value = swing.capital;
@@ -2026,16 +2028,25 @@ function techOf(t) {
   const k = { x, c, d20: pd_(c, x.dma20), d50: pd_(c, x.dma50), d200: pd_(c, x.dma200), setup: null, kind: null, plan: null, why: '' };
   k.trend = x.dma50 && x.dma200 ? (c > x.dma50 && x.dma50 > x.dma200 ? 'up' : c < x.dma50 && x.dma50 < x.dma200 ? 'down' : 'side') : x.dma50 ? (c > x.dma50 ? 'side' : 'down') : null;
   const v = x.vol_ratio || 0, rsi = x.rsi14;
+  const red = currentRegime() === 'risk_off';
+  // Only Oversold passed the out-of-sample variant test, so it is the only buy setup.
   if (x.lo20 && c < x.lo20 && v >= 1.5) { k.setup = 'Breakdown'; k.kind = 'avoid'; k.why = 'Closed below the 20-day low (₹' + x.lo20 + ') on ' + v + '× volume'; }
-  else if (x.hi20 && c > x.hi20 && v >= 1.5 && (!x.dma50 || c > x.dma50)) { k.setup = 'Breakout'; k.kind = 'long'; k.why = 'Closed above the ' + (x.hi55 && c > x.hi55 ? '55' : '20') + '-day high on ' + v + '× volume'; k.strong = !!(x.hi55 && c > x.hi55); }
-  else if (k.trend === 'up' && rsi !== null && rsi >= 38 && rsi <= 55 && ((k.d20 !== null && Math.abs(k.d20) <= 2.5) || (k.d50 !== null && Math.abs(k.d50) <= 2.5))) { k.setup = 'Pullback'; k.kind = 'long'; k.why = 'Uptrend, resting near the ' + (Math.abs(k.d20) <= 2.5 ? '20' : '50') + ' DMA, RSI ' + rsi; }
-  else if (x.dma200 && c > x.dma200 && rsi !== null && rsi < 35) { k.setup = 'Oversold'; k.kind = 'long'; k.why = 'Above the 200 DMA with RSI ' + rsi; }
+  else if (x.dma200 && c > x.dma200 && rsi !== null && rsi < 35) {
+    k.setup = 'Oversold'; k.kind = red ? 'wait' : 'long';
+    k.why = 'Above the 200 DMA with RSI ' + rsi + (red ? ' — but the market is red, so wait' : ' — the one setup that passed the backtest');
+  }
+  else if (k.trend === 'up' && rsi !== null && rsi >= 38 && rsi <= 55 && ((k.d20 !== null && Math.abs(k.d20) <= 2.5) || (k.d50 !== null && Math.abs(k.d50) <= 2.5))) { k.setup = 'Pullback'; k.kind = 'watch'; k.why = 'Uptrend, resting near the ' + (Math.abs(k.d20) <= 2.5 ? '20' : '50') + ' DMA, RSI ' + rsi + ' — watch only (thin edge in backtest)'; }
+  else if (x.hi20 && c > x.hi20 && v >= 1.5 && (!x.dma50 || c > x.dma50)) { k.setup = 'Breakout'; k.kind = 'info'; k.why = 'Closed above the ' + (x.hi55 && c > x.hi55 ? '55' : '20') + '-day high on ' + v + '× volume — momentum info, no buy edge in backtest'; k.strong = !!(x.hi55 && c > x.hi55); }
   else if ((rsi !== null && rsi > 75) || (k.d20 !== null && k.d20 > 12)) { k.setup = 'Extended'; k.kind = 'avoid'; k.why = 'RSI ' + rsi + ', ' + (k.d20 || 0).toFixed(1) + '% above the 20 DMA — don’t chase'; }
+  // Candles: today's patterns and yesterday's patterns confirmed by today's close
+  k.cdl = (x.candles || []).map(n => ({ n, conf: false })).concat((x.candles_conf || []).map(n => ({ n, conf: true })));
+  k.bullC = k.cdl.some(z => CANDLE[z.n] && CANDLE[z.n].bull);
+  k.bearC = k.cdl.some(z => CANDLE[z.n] && !CANDLE[z.n].bull);
   if (k.kind === 'long' && x.atr14) {
     const stop = c - 2 * x.atr14, risk = c - stop;
     const byRisk = Math.floor(swing.capital * swing.risk / 100 / risk);
     const byCap = Math.floor(swing.capital * 0.25 / c);
-    k.plan = { stop, target: c + 2 * risk, qty: Math.max(0, Math.min(byRisk, byCap)), capped: byCap < byRisk };
+    k.plan = { stop, target: c + 3 * risk, qty: Math.max(0, Math.min(byRisk, byCap)), capped: byCap < byRisk };
   }
   return k;
 }
@@ -2048,8 +2059,36 @@ function techSpark(arr, trend) {
   return '<svg class="spark" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '"><polyline fill="none" stroke="' + col + '" stroke-width="1.3" points="' + pts + '"/></svg>';
 }
 const TREND_B = { up: '<span class="b b-bullish">Uptrend</span>', down: '<span class="b b-bearish">Downtrend</span>', side: '<span class="b b-neutral">Sideways</span>' };
-const SETUP_B = { Breakout: 'b-buy', Pullback: 'b-buy', Oversold: 'b-accumulate', Breakdown: 'b-high', Extended: 'b-medium' };
-function setupBadge(k) { return k && k.setup ? '<span class="b ' + SETUP_B[k.setup] + '" title="' + esc(k.why) + '">' + k.setup + (k.strong ? ' 55d' : '') + '</span>' : '<span class="dim">—</span>'; }
+const SETUP_B = { Oversold: 'b-buy', Pullback: 'b-neutral', Breakout: 'b-low', Breakdown: 'b-high', Extended: 'b-medium' };
+const SETUP_L = { Oversold: 'Oversold · buy', Pullback: 'Pullback · watch', Breakout: 'Breakout · info', Breakdown: 'Breakdown', Extended: 'Extended' };
+const CANDLE = {
+  hammer: { label: 'Hammer', bull: true, tip: 'Long lower shadow after a fall: buyers pushed back from the lows' },
+  bull_engulf: { label: 'Bullish engulfing', bull: true, tip: 'Green body swallowed the previous red body after a fall' },
+  hanging_man: { label: 'Hanging man', bull: false, tip: 'Hammer shape after a rise: sellers tested the lows — a warning, needs confirmation' },
+  shooting_star: { label: 'Shooting star', bull: false, tip: 'Long upper shadow after a rise: buyers were rejected at the highs' },
+  bear_engulf: { label: 'Bearish engulfing', bull: false, tip: 'Red body swallowed the previous green body after a rise' }
+};
+function setupBadge(k) {
+  if (!k || !k.setup) return '<span class="dim">—</span>';
+  const wait = k.setup === 'Oversold' && k.kind === 'wait';
+  return '<span class="b ' + (wait ? 'b-medium' : SETUP_B[k.setup]) + '" title="' + esc(k.why) + '">' + (wait ? 'Oversold · wait (red market)' : SETUP_L[k.setup]) + (k.strong ? ' 55d' : '') + '</span>';
+}
+function candleBadges(k) {
+  if (!k || !k.cdl || !k.cdl.length) return '<span class="dim">—</span>';
+  return '<div class="flags">' + k.cdl.map(z => { const C = CANDLE[z.n] || { label: z.n, bull: true, tip: '' };
+    const h = candleHist(C.label, z.conf);
+    return '<span class="b ' + (C.bull ? 'b-bullish' : 'b-bearish') + '" title="' + esc(C.tip + (z.conf ? ' — confirmed by today’s close' : ' — formed today, unconfirmed') + (h ? ' · ' + h : '')) + '">' + C.label + (z.conf ? ' ✓' : '') + '</span>'; }).join('') + '</div>';
+}
+function candleHist(label, conf) {
+  if (!backtest) return '';
+  if (backtest.setups) {
+    const key = label === 'Hammer' ? (conf ? 'Hammer ✓' : 'Hammer') : label === 'Bullish engulfing' ? 'Bullish engulfing' : null;
+    if (key && backtest.setups[key]) { const S = backtest.setups[key].tradable || backtest.setups[key].all; if (S && S.trades) return 'backtest: ' + (S.avg_r >= 0 ? '+' : '') + S.avg_r.toFixed(2) + 'R per trade over ' + S.trades + ' trades'; }
+  }
+  const B = backtest.bearish && backtest.bearish[label];
+  if (B) { const z = conf ? B.confirmed : B.all, b = backtest.bearish.baseline; if (z && z.n) return 'backtest: next 10 days ' + (z.avg_fwd10 >= 0 ? '+' : '') + z.avg_fwd10 + '% vs ' + (b.avg_fwd10 >= 0 ? '+' : '') + b.avg_fwd10 + '% on a normal day'; }
+  return '';
+}
 function dmaTxt(v) { return v === null ? '<span class="dim">—</span>' : '<span class="' + (v >= 0 ? 'pos' : 'neg') + '">' + (v >= 0 ? '+' : '') + v.toFixed(1) + '%</span>'; }
 function renderRegime() {
   const n = indexData.NIFTY;
@@ -2075,19 +2114,19 @@ function renderTechnicals() {
   document.getElementById('tc-sub').textContent = all.length ? all.length + ' stocks with daily data · ' + (priceUpdatedAt || '') : 'Indicators arrive with the next price update (replace update_prices.py first)';
   document.getElementById('tc-metrics').innerHTML =
     mc('Uptrend', cnt(x => x.k.trend === 'up'), 'g', 'price > 50 > 200 DMA') + mc('Downtrend', cnt(x => x.k.trend === 'down'), 'r', 'price < 50 < 200 DMA') +
-    mc('Breakouts', cnt(x => x.k.setup === 'Breakout'), 'g', 'on volume') + mc('Pullbacks', cnt(x => x.k.setup === 'Pullback'), 'g', 'in uptrend') +
-    mc('Breakdowns', cnt(x => x.k.setup === 'Breakdown'), 'r', 'on volume') + mc('Extended', cnt(x => x.k.setup === 'Extended'), 'a', 'don’t chase');
+    mc('Buy setups', cnt(x => x.k.kind === 'long'), 'g', currentRegime() === 'risk_off' ? 'none: market red' : 'oversold, market ok') + mc('Pullbacks', cnt(x => x.k.setup === 'Pullback'), '', 'watch') +
+    mc('Bullish candles', cnt(x => x.k.bullC), 'g', 'hammer / engulfing') + mc('Bearish candles', cnt(x => x.k.bearC), 'r', 'star / hanging / engulfing');
   const f = document.getElementById('tc-setup').value, scope = document.getElementById('tc-scope').value;
   const sec = secEl.value, q = document.getElementById('tc-q').value.trim().toUpperCase();
-  const pri = { Breakout: 0, Pullback: 1, Oversold: 2, Breakdown: 3, Extended: 4 };
+  const pri = { Oversold: 0, Pullback: 1, Breakout: 2, Breakdown: 3, Extended: 4 };
   const rows = all.filter(({ st, k }) =>
-      (f === 'all' || (f === 'long' ? k.kind === 'long' : f === 'down' ? k.trend === 'down' : k.setup === f)) &&
+      (f === 'all' || (f === 'long' ? k.setup === 'Oversold' : f === 'down' ? k.trend === 'down' : f === 'bullc' ? k.bullC : f === 'bearc' ? k.bearC : k.setup === f)) &&
       (scope === 'all' || held.has(st.ticker)) && (!sec || st.sector === sec) &&
       (!q || st.ticker.includes(q) || (st.name || '').toUpperCase().includes(q)))
     .sort((a, b) => (pri[a.k.setup] ?? 9) - (pri[b.k.setup] ?? 9) || (b.k.x.rs_3m ?? -999) - (a.k.x.rs_3m ?? -999));
   const body = document.getElementById('tc-body');
   if (!rows.length) {
-    body.innerHTML = '<tr><td colspan="12"><div class="empty">' + (!all.length ? 'No indicator data yet. Replace update_prices.py on GitHub, then run "Update stock prices" in Actions.' : 'No stocks match. Try "All stocks".') + '</div></td></tr>';
+    body.innerHTML = '<tr><td colspan="13"><div class="empty">' + (!all.length ? 'No indicator data yet. Replace update_prices.py on GitHub, then run "Update stock prices" in Actions.' : 'No stocks match. Try "All stocks".') + '</div></td></tr>';
     return;
   }
   body.innerHTML = rows.map(({ st, k }) => {
@@ -2101,7 +2140,8 @@ function renderTechnicals() {
       '<td class="num mono' + (x.vol_ratio >= 1.5 ? ' pos' : '') + '">' + (x.vol_ratio ?? '—') + '</td>' +
       '<td class="num mono">' + (x.atr14 ? (x.atr14 / k.c * 100).toFixed(1) + '%' : '—') + '</td>' +
       '<td>' + setupBadge(k) + '</td>' +
-      '<td>' + (pl ? '<div class="plan"><b>' + inr(pl.stop) + '</b> · <b>' + inr(pl.target) + '</b> · <b>' + pl.qty.toLocaleString('en-IN') + '</b>' + (pl.capped ? ' <span class="dim">(25% cap)</span>' : '') + '<br>risk ' + inr(pl.qty * (k.c - pl.stop)) + ' · value ' + inrShort(pl.qty * k.c) + '</div>' : '<span class="dim">' + (k.kind === 'avoid' ? esc(k.why) : '—') + '</span>') + '</td></tr>';
+      '<td>' + candleBadges(k) + '</td>' +
+      '<td>' + (pl ? '<div class="plan"><b>' + inr(pl.stop) + '</b> · <b>' + inr(pl.target) + '</b> · <b>' + pl.qty.toLocaleString('en-IN') + '</b>' + (pl.capped ? ' <span class="dim">(25% cap)</span>' : '') + '<br>risk ' + inr(pl.qty * (k.c - pl.stop)) + ' · value ' + inrShort(pl.qty * k.c) + ' · max 40 days</div>' : '<span class="dim">' + (k.kind === 'avoid' || k.kind === 'wait' ? esc(k.why) : '—') + '</span>') + '</td></tr>';
   }).join('');
 }
 
@@ -2161,16 +2201,14 @@ function ideaScore(s) {
   sc += ((s.conviction || 3) - 3);
   if (eq.grade === 'good') { sc += 1; chips.push(['b-buy', 'good results']); }
   if (eq.grade === 'weak') { sc -= 2; chips.push(['b-high', 'weak results']); }
-  if (k.trend === 'up') { sc += 2; chips.push(['b-bullish', 'uptrend']); }
-  const hist = setupHistR(k.setup);
-  if (k.setup === 'Breakout' || k.setup === 'Pullback') {
-    if (hist !== null && hist <= 0) chips.push(['b-medium', k.setup.toLowerCase() + ' (no edge in backtest)']);
-    else { sc += 2; chips.push([SETUP_B[k.setup], k.setup.toLowerCase()]); }
-  }
-  if (k.setup === 'Oversold') { sc += 1; chips.push([SETUP_B[k.setup], 'oversold']); }
+  if (k.trend === 'up') { sc += 1; chips.push(['b-bullish', 'uptrend']); }
+  if (k.setup === 'Oversold') { if (k.kind === 'long') { sc += 3; chips.push(['b-buy', 'oversold · buy setup']); } else chips.push(['b-medium', 'oversold · wait (red market)']); }
+  if (k.setup === 'Pullback') { sc += 1; chips.push(['b-neutral', 'pullback · watch']); }
   if (k.setup === 'Extended') { sc -= 1; chips.push(['b-medium', 'extended']); }
+  if (k.bullC && k.d200 !== null && k.d200 > 0) { sc += 1; chips.push(['b-bullish', k.cdl.filter(z => CANDLE[z.n] && CANDLE[z.n].bull).map(z => CANDLE[z.n].label + (z.conf ? ' ✓' : '')).join(', ')]); }
+  if (k.bearC) { sc -= 1; chips.push(['b-bearish', k.cdl.filter(z => CANDLE[z.n] && !CANDLE[z.n].bull).map(z => CANDLE[z.n].label + (z.conf ? ' ✓' : '')).join(', ')]); }
   const rs = k.x.rs_3m;
-  if (rs !== null && rs !== undefined) { if (rs >= 10) { sc += 2; chips.push(['b-buy', 'RS +' + rs]); } else if (rs > 0) sc += 1; else if (rs <= -10) sc -= 1; }
+  if (rs !== null && rs !== undefined) { if (rs >= 10) { sc += 1; chips.push(['b-buy', 'RS +' + rs]); } else if (rs <= -10) sc -= 1; }
   if (s.target && s.sl && c > s.sl && s.target > c) {
     const rr = (s.target - c) / (c - s.sl);
     if (rr >= 3) sc += 2; else if (rr >= 2) sc += 1;
@@ -2254,8 +2292,8 @@ function currentRegime() {
 }
 function setupHistR(setup) {
   if (!backtest || !backtest.setups || !backtest.setups[setup]) return null;
-  const S = backtest.setups[setup], g = currentRegime();
-  const r = g && S.by_regime[g] && S.by_regime[g].trades >= 30 ? S.by_regime[g] : S.all;
+  const S = backtest.setups[setup];
+  const r = S.tradable || S.all;
   return r && r.trades ? r.avg_r : null;
 }
 function renderBacktest() {
@@ -2265,21 +2303,36 @@ function renderBacktest() {
     el.innerHTML = '<div class="empty">No backtest yet. On GitHub: Actions → Backtest setups → Run workflow (about 5 minutes). It then reruns every Saturday.</div>';
     return;
   }
-  document.getElementById('bt-sub').textContent = (backtest.period || '') + ' · run ' + (backtest.updated_at_readable || '');
-  const base = backtest.baseline || {}, g = currentRegime();
-  const RL = { risk_on: 'Risk-on', mixed: 'Mixed', risk_off: 'Risk-off' };
+  const rules = backtest.rules || {};
+  document.getElementById('bt-sub').textContent = (backtest.period || '') + ' · exit ' + (rules.target || '2R') + ' / ' + (rules.max_hold_days || 20) + ' days · run ' + (backtest.updated_at_readable || '');
+  const baseT = backtest.baseline_tradable || backtest.baseline || {}, baseR = backtest.baseline_recent || {};
   const rf = v => v === null || v === undefined ? '—' : (v >= 0 ? '+' : '') + v.toFixed(2) + 'R';
-  el.innerHTML = '<div class="bt-grid">' + ['Breakout', 'Pullback', 'Oversold'].map(name => {
-    const S = backtest.setups[name]; if (!S || !S.all.trades) return '<div class="bt-card"><div class="bt-name">' + name + '</div><div class="dim">No trades</div></div>';
-    const a = S.all, edge = a.avg_r - (base.avg_r || 0);
-    const verdict = a.avg_r > 0.1 && edge > 0.05 ? ['edge', 'Has an edge', 'pos'] : a.avg_r <= 0 ? ['none', 'No edge — skip', 'neg'] : ['', 'Marginal', 'dim'];
-    return '<div class="bt-card ' + verdict[0] + '"><div class="bt-head"><span class="bt-name">' + name + '</span><span class="' + verdict[2] + '" style="font-size:11px">' + verdict[1] + '</span></div>' +
-      '<div class="bt-head"><span class="bt-big ' + (a.avg_r >= 0 ? 'pos' : 'neg') + '">' + rf(a.avg_r) + '</span><span class="dim" style="font-size:11px">per trade · random entry ' + rf(base.avg_r) + '</span></div>' +
-      '<div class="bt-kv"><span>Trades</span><span>' + a.trades.toLocaleString('en-IN') + '</span><span>Win rate</span><span>' + a.win_rate + '%</span>' +
-      '<span>Hit target / stop / timed out</span><span>' + a.target_pct + ' / ' + a.stop_pct + ' / ' + (100 - a.target_pct - a.stop_pct).toFixed(1) + '%</span>' +
-      '<span>Profit factor</span><span>' + (a.profit_factor ?? '—') + '</span><span>Avg days held</span><span>' + a.avg_days + '</span></div>' +
-      '<div class="bt-reg">' + ['risk_on', 'mixed', 'risk_off'].map(k => { const r = S.by_regime[k] || {}; return '<div class="' + (k === g ? 'now' : '') + '">' + RL[k] + (k === g ? ' · now' : '') + '<b class="' + ((r.avg_r || 0) >= 0 ? 'pos' : 'neg') + '">' + (r.trades ? rf(r.avg_r) : '—') + '</b>' + (r.trades ? r.trades + ' trades' : '') + '</div>'; }).join('') + '</div></div>';
-  }).join('') + '</div><div class="pf-note">Each trade: signal on the close, buy next day’s open, stop 2×ATR below, target 2R, exit after 20 days if neither is hit, 0.25% costs. R = multiples of the amount risked: +0.20R per trade at ₹10,000 risk is ₹2,000 average profit per trade. “Random entry” applies the same exits to entries on any day, so a setup is only useful if it beats that. Past results don’t guarantee future ones.</div>';
+  const names = Object.keys(backtest.setups || {});
+  const role = { Oversold: 'buy', Pullback: 'watch', Breakout: 'info', Hammer: 'candle', 'Hammer ✓': 'candle', 'Bullish engulfing': 'candle' };
+  const cards = names.map(name => {
+    const S = backtest.setups[name], a = S.tradable || S.all, r = S.recent || {};
+    if (!a || !a.trades) return '<div class="bt-card"><div class="bt-name">' + esc(name) + '</div><div class="dim">No trades</div></div>';
+    const eA = a.avg_r - (baseT.avg_r || 0), eR = r.trades ? r.avg_r - (baseR.avg_r || 0) : null;
+    const good = a.avg_r > 0.05 && eA > 0.05 && (eR === null || eR > 0);
+    const bad = a.avg_r <= 0 || eA <= 0;
+    const verdict = good ? ['edge', 'Beats random', 'pos'] : bad ? ['none', 'No edge', 'neg'] : ['', 'Marginal', 'dim'];
+    return '<div class="bt-card ' + verdict[0] + '"><div class="bt-head"><span class="bt-name">' + esc(name) + (role[name] ? ' <span class="dim" style="font-size:10px">' + role[name] + '</span>' : '') + '</span><span class="' + verdict[2] + '" style="font-size:11px">' + verdict[1] + '</span></div>' +
+      '<div class="bt-head"><span class="bt-big ' + (a.avg_r >= 0 ? 'pos' : 'neg') + '">' + rf(a.avg_r) + '</span><span class="dim" style="font-size:11px">per trade · random ' + rf(baseT.avg_r) + '</span></div>' +
+      '<div class="bt-kv"><span>Trades (market not red)</span><span>' + a.trades.toLocaleString('en-IN') + '</span><span>Win rate</span><span>' + a.win_rate + '%</span>' +
+      '<span>2025–26 only</span><span class="' + ((r.avg_r || 0) >= 0 ? 'pos' : 'neg') + '">' + (r.trades ? rf(r.avg_r) + ' vs ' + rf(baseR.avg_r) : '—') + '</span>' +
+      '<span>Target / stop / timed out</span><span>' + a.target_pct + ' / ' + a.stop_pct + ' / ' + (100 - a.target_pct - a.stop_pct).toFixed(0) + '%</span>' +
+      '<span>Longest losing streak</span><span>' + (a.max_loss_streak ?? '—') + '</span><span>Avg days held</span><span>' + a.avg_days + '</span></div></div>';
+  }).join('');
+  let bear = '';
+  const B = backtest.bearish;
+  if (B && B.baseline && B.baseline.n) {
+    const row = (lbl, z) => '<tr><td>' + lbl + '</td><td class="num mono">' + (z && z.n ? z.n.toLocaleString('en-IN') : '—') + '</td><td class="num">' + (z && z.n ? fPct(z.avg_fwd10) : '—') + '</td><td class="num mono">' + (z && z.n ? z.pct_up + '%' : '—') + '</td><td class="num mono">' + (z && z.n ? z.pct_drop5 + '%' : '—') + '</td></tr>';
+    bear = '<div class="sec-hdr" style="margin-top:16px"><span class="sec-title">Bearish candles as exit warnings · next 10 days</span></div><div class="tw"><table><thead><tr><th>After…</th><th class="num">Times</th><th class="num">Avg return</th><th class="num">Up after 10d</th><th class="num">Fell 5%+ at some point</th></tr></thead><tbody>' +
+      row('Any normal day (baseline)', B.baseline) +
+      ['Hanging man', 'Shooting star', 'Bearish engulfing'].map(n => B[n] ? row(n, B[n].all) + row(n + ' ✓ confirmed', B[n].confirmed) : '').join('') +
+      '</tbody></table></div><div class="pf-note">A bearish candle is a useful exit warning only if the stock does clearly worse after it than on a normal day — compare each row with the baseline.</div>';
+  }
+  el.innerHTML = '<div class="bt-grid">' + cards + '</div>' + bear + '<div class="pf-note">Each trade: signal on the close, buy next day’s open, stop 2×ATR below, target and time limit as above, 0.25% costs. R = multiples of the amount risked: +0.20R at ₹5,000 risk is ₹1,000 average profit per trade. “Random” applies the same exits to entries on any day (market not red). Past results don’t guarantee future ones.</div>';
 }
 
 // ═══════════════════════════════════════════════
