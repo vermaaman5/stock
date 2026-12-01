@@ -1,7 +1,7 @@
 """
 backtest_variants.py
 Searches for a swing setup that actually beats random entry, without fooling
-ourselves. Tests 5 entries x 5 filters x 4 exits = 100 variants on ~5 years
+ourselves. Tests 8 entries (incl. candle patterns) x 5 filters x 4 exits = 160 variants on ~5 years
 of daily data for every stock in stocks.json.
 
 Guard against overfitting:
@@ -23,6 +23,8 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 
+import candles
+
 YEARS = 5
 COST = 0.0025                 # round-trip cost as a fraction of entry
 SPLIT = pd.Timestamp("2025-01-01")
@@ -30,11 +32,14 @@ BASE_EVERY = 7                # baseline: a random-ish entry every 7th bar
 IST = timezone(timedelta(hours=5, minutes=30))
 
 ENTRIES = {
-    "Pullback": "uptrend, near 20/50 DMA, RSI 38–55 (current rule)",
-    "Pullback+turn": "pullback in last 3 days, then a close above the prior day's high",
-    "Breakout20": "close > 20-day high on 1.5× volume, above 50 DMA (current rule)",
-    "Breakout55": "close > 55-day high on 1.5× volume, above 50 DMA",
-    "Oversold": "above 200 DMA, RSI < 35 (current rule)",
+    "Oversold": "above 200 DMA, RSI < 35",
+    "Pullback": "uptrend, near 20/50 DMA, RSI 38–55",
+    "Hammer": "hammer after a 5-day fall",
+    "Hammer✓": "hammer confirmed: next close above the hammer's high",
+    "Hammer@200": "hammer above the 200 DMA (dip in a long-term uptrend)",
+    "BullEngulf": "bullish engulfing after a 5-day fall",
+    "BullEngulf@200": "bullish engulfing above the 200 DMA",
+    "Oversold+candle": "oversold (above 200 DMA, RSI < 35) AND a hammer or bullish engulfing in the last 2 days",
 }
 FILTERS = {
     "none": "no filter",
@@ -89,20 +94,25 @@ def prep(df):
     return x
 
 
-def entries(x):
+def entries(x, p):
     c = x["c"]
     d20 = (c / x["dma20"] - 1) * 100
     d50 = (c / x["dma50"] - 1) * 100
     up = (c > x["dma50"]) & (x["dma50"] > x["dma200"])
     pull = up & x["rsi"].between(38, 55) & ((d20.abs() <= 2.5) | (d50.abs() <= 2.5))
-    recent_pull = pull | pull.shift(1, fill_value=False) | pull.shift(2, fill_value=False)
-    turn = recent_pull & up & (c > x["h"].shift(1))
+    oversold = (c > x["dma200"]) & (x["rsi"] < 35)
+    above200 = c > x["dma200"]
+    bull = p["hammer"] | p["bull_engulf"]
+    bull2 = bull | bull.shift(1, fill_value=False)
     out = {
+        "Oversold": oversold,
         "Pullback": pull,
-        "Pullback+turn": turn,
-        "Breakout20": (c > x["hi20"]) & (x["vr"] >= 1.5) & (c > x["dma50"]),
-        "Breakout55": (c > x["hi55"]) & (x["vr"] >= 1.5) & (c > x["dma50"]),
-        "Oversold": (c > x["dma200"]) & (x["rsi"] < 35),
+        "Hammer": p["hammer"],
+        "Hammer✓": p["hammer_conf"],
+        "Hammer@200": p["hammer"] & above200,
+        "BullEngulf": p["bull_engulf"],
+        "BullEngulf@200": p["bull_engulf"] & above200,
+        "Oversold+candle": oversold & bull2,
     }
     valid = x["dma200"].notna() & x["atr"].notna()
     return {k: (v & valid).to_numpy(dtype=bool) for k, v in out.items()}
@@ -201,7 +211,9 @@ def main():
                 df = raw[t + ".NS"].dropna(subset=["Open", "High", "Low", "Close"])
                 if len(df) < 300:
                     raise ValueError("short history")
-                frames[t] = prep(df)
+                fx = prep(df)
+                fx.attrs["pat"] = candles.patterns(df, fx["atr"])
+                frames[t] = fx
             except Exception as e:  # noqa: BLE001
                 failed.append(t)
                 print(f"  ✗ {t}: {e}")
@@ -220,7 +232,7 @@ def main():
     for t, x in frames.items():
         idx = x.index
         a = {k: x[k].to_numpy(dtype=float) for k in ("o", "h", "l", "c", "atr", "dma20")}
-        ent = entries(x)
+        ent = entries(x, x.attrs["pat"])
         rs_ok = ((x["ret63"] - n_ret63.reindex(idx)) > 0).to_numpy()
         mkt_ok = (~risk_off.reindex(idx).fillna(True).astype(bool)).to_numpy()
         sec_ok = (sec_rs1[universe[t]].reindex(idx) >= 0).to_numpy()
