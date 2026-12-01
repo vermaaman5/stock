@@ -8,6 +8,7 @@ Runs daily via GitHub Actions at 9:00 AM IST (3:30 UTC).
 import json
 import math
 import yfinance as yf
+import candles
 from datetime import datetime, timezone, timedelta
 
 def load_tickers_from_json():
@@ -96,7 +97,18 @@ def technicals(df):
         "hi55": _r(prior["High"].tail(55).max()) if n > 56 else None,
         "ret_1m": _ret(c, 21), "ret_3m": _ret(c, 63), "ret_6m": _ret(c, 126),
         "spark": [_r(x) for x in c.tail(60)],
+        **_candles(df),
     }
+
+
+def _candles(df):
+    """Candle patterns on the last bar, and patterns from the bar before that
+    were confirmed by the last bar's close. See candles.py for the rules."""
+    try:
+        now, conf = candles.today(df)
+        return {"candles": now, "candles_conf": conf}
+    except Exception:  # noqa: BLE001
+        return {"candles": [], "candles_conf": []}
 
 
 def fetch_index():
