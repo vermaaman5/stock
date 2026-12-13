@@ -1,0 +1,2006 @@
+{
+"source": "niftyindices.com ind_nifty500list.csv",
+"fetched": "2026-12-13",
+"stocks": [
+{
+"ticker": "360ONE",
+"industry": "Financial Services"
+},
+{
+"ticker": "ABB",
+"industry": "Capital Goods"
+},
+{
+"ticker": "ACC",
+"industry": "Construction Materials"
+},
+{
+"ticker": "ACMESOLAR",
+"industry": "Power"
+},
+{
+"ticker": "AIAENG",
+"industry": "Capital Goods"
+},
+{
+"ticker": "APLAPOLLO",
+"industry": "Capital Goods"
+},
+{
+"ticker": "AUBANK",
+"industry": "Financial Services"
+},
+{
+"ticker": "AWL",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "AADHARHFC",
+"industry": "Financial Services"
+},
+{
+"ticker": "AARTIIND",
+"industry": "Chemicals"
+},
+{
+"ticker": "AAVAS",
+"industry": "Financial Services"
+},
+{
+"ticker": "ABBOTINDIA",
+"industry": "Healthcare"
+},
+{
+"ticker": "ACE",
+"industry": "Capital Goods"
+},
+{
+"ticker": "ACUTAAS",
+"industry": "Healthcare"
+},
+{
+"ticker": "ADANIENSOL",
+"industry": "Power"
+},
+{
+"ticker": "ADANIENT",
+"industry": "Metals & Mining"
+},
+{
+"ticker": "ADANIGREEN",
+"industry": "Power"
+},
+{
+"ticker": "ADANIPORTS",
+"industry": "Services"
+},
+{
+"ticker": "ADANIPOWER",
+"industry": "Power"
+},
+{
+"ticker": "ATGL",
+"industry": "Oil Gas & Consumable Fuels"
+},
+{
+"ticker": "ABCAPITAL",
+"industry": "Financial Services"
+},
+{
+"ticker": "ABREL",
+"industry": "Realty"
+},
+{
+"ticker": "ABSLAMC",
+"industry": "Financial Services"
+},
+{
+"ticker": "CPPLUS",
+"industry": "Capital Goods"
+},
+{
+"ticker": "AEGISLOG",
+"industry": "Oil Gas & Consumable Fuels"
+},
+{
+"ticker": "AEGISVOPAK",
+"industry": "Oil Gas & Consumable Fuels"
+},
+{
+"ticker": "AETHER",
+"industry": "Chemicals"
+},
+{
+"ticker": "AFCONS",
+"industry": "Construction"
+},
+{
+"ticker": "AFFLE",
+"industry": "Information Technology"
+},
+{
+"ticker": "AJANTPHARM",
+"industry": "Healthcare"
+},
+{
+"ticker": "ALKEM",
+"industry": "Healthcare"
+},
+{
+"ticker": "ABDL",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "ARE&M",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "AMBER",
+"industry": "Consumer Durables"
+},
+{
+"ticker": "AMBUJACEM",
+"industry": "Construction Materials"
+},
+{
+"ticker": "ANANDRATHI",
+"industry": "Financial Services"
+},
+{
+"ticker": "ANANTRAJ",
+"industry": "Realty"
+},
+{
+"ticker": "ANGELONE",
+"industry": "Financial Services"
+},
+{
+"ticker": "ANTHEM",
+"industry": "Healthcare"
+},
+{
+"ticker": "ANURAS",
+"industry": "Chemicals"
+},
+{
+"ticker": "APARINDS",
+"industry": "Capital Goods"
+},
+{
+"ticker": "APOLLOHOSP",
+"industry": "Healthcare"
+},
+{
+"ticker": "APOLLOTYRE",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "APTUS",
+"industry": "Financial Services"
+},
+{
+"ticker": "ASAHIINDIA",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "ASHOKLEY",
+"industry": "Capital Goods"
+},
+{
+"ticker": "ASIANPAINT",
+"industry": "Consumer Durables"
+},
+{
+"ticker": "ASTERDM",
+"industry": "Healthcare"
+},
+{
+"ticker": "ASTRAL",
+"industry": "Capital Goods"
+},
+{
+"ticker": "ATHERENERG",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "ATUL",
+"industry": "Chemicals"
+},
+{
+"ticker": "AUROPHARMA",
+"industry": "Healthcare"
+},
+{
+"ticker": "AIIL",
+"industry": "Financial Services"
+},
+{
+"ticker": "AVANTIFEED",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "DMART",
+"industry": "Consumer Services"
+},
+{
+"ticker": "AXISBANK",
+"industry": "Financial Services"
+},
+{
+"ticker": "AZAD",
+"industry": "Capital Goods"
+},
+{
+"ticker": "BEML",
+"industry": "Capital Goods"
+},
+{
+"ticker": "BLS",
+"industry": "Consumer Services"
+},
+{
+"ticker": "BSE",
+"industry": "Financial Services"
+},
+{
+"ticker": "BAGMANE",
+"industry": "Realty"
+},
+{
+"ticker": "BAJAJ-AUTO",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "BAJFINANCE",
+"industry": "Financial Services"
+},
+{
+"ticker": "BAJAJFINSV",
+"industry": "Financial Services"
+},
+{
+"ticker": "BAJAJHLDNG",
+"industry": "Financial Services"
+},
+{
+"ticker": "BAJAJHFL",
+"industry": "Financial Services"
+},
+{
+"ticker": "BALKRISIND",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "BALRAMCHIN",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "BANDHANBNK",
+"industry": "Financial Services"
+},
+{
+"ticker": "BANKBARODA",
+"industry": "Financial Services"
+},
+{
+"ticker": "BANKINDIA",
+"industry": "Financial Services"
+},
+{
+"ticker": "MAHABANK",
+"industry": "Financial Services"
+},
+{
+"ticker": "BATAINDIA",
+"industry": "Consumer Durables"
+},
+{
+"ticker": "BELRISE",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "BERGEPAINT",
+"industry": "Consumer Durables"
+},
+{
+"ticker": "BHARATCOAL",
+"industry": "Oil Gas & Consumable Fuels"
+},
+{
+"ticker": "BDL",
+"industry": "Capital Goods"
+},
+{
+"ticker": "BEL",
+"industry": "Capital Goods"
+},
+{
+"ticker": "BHARATFORG",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "BHEL",
+"industry": "Capital Goods"
+},
+{
+"ticker": "BPCL",
+"industry": "Oil Gas & Consumable Fuels"
+},
+{
+"ticker": "BHARTIARTL",
+"industry": "Telecommunication"
+},
+{
+"ticker": "BHARTIHEXA",
+"industry": "Telecommunication"
+},
+{
+"ticker": "GROWW",
+"industry": "Financial Services"
+},
+{
+"ticker": "BIOCON",
+"industry": "Healthcare"
+},
+{
+"ticker": "BSOFT",
+"industry": "Information Technology"
+},
+{
+"ticker": "BBOX",
+"industry": "Information Technology"
+},
+{
+"ticker": "BLUESTARCO",
+"industry": "Consumer Durables"
+},
+{
+"ticker": "BOSCHLTD",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "FIRSTCRY",
+"industry": "Consumer Services"
+},
+{
+"ticker": "BRIGADE",
+"industry": "Realty"
+},
+{
+"ticker": "BRITANNIA",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "BIRET",
+"industry": "Realty"
+},
+{
+"ticker": "CCL",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "CESC",
+"industry": "Power"
+},
+{
+"ticker": "CGPOWER",
+"industry": "Capital Goods"
+},
+{
+"ticker": "CIEINDIA",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "CRISIL",
+"industry": "Financial Services"
+},
+{
+"ticker": "CANFINHOME",
+"industry": "Financial Services"
+},
+{
+"ticker": "CANBK",
+"industry": "Financial Services"
+},
+{
+"ticker": "CANHLIFE",
+"industry": "Financial Services"
+},
+{
+"ticker": "CAPLIPOINT",
+"industry": "Healthcare"
+},
+{
+"ticker": "CGCL",
+"industry": "Financial Services"
+},
+{
+"ticker": "CARBORUNIV",
+"industry": "Capital Goods"
+},
+{
+"ticker": "CARTRADE",
+"industry": "Consumer Services"
+},
+{
+"ticker": "CASTROLIND",
+"industry": "Oil Gas & Consumable Fuels"
+},
+{
+"ticker": "CEATLTD",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "CEMPRO",
+"industry": "Construction"
+},
+{
+"ticker": "CENTRALBK",
+"industry": "Financial Services"
+},
+{
+"ticker": "CDSL",
+"industry": "Financial Services"
+},
+{
+"ticker": "CMPDI",
+"industry": "Services"
+},
+{
+"ticker": "CHAMBLFERT",
+"industry": "Chemicals"
+},
+{
+"ticker": "CHENNPETRO",
+"industry": "Oil Gas & Consumable Fuels"
+},
+{
+"ticker": "CHOICEIN",
+"industry": "Financial Services"
+},
+{
+"ticker": "CHOLAHLDNG",
+"industry": "Financial Services"
+},
+{
+"ticker": "CHOLAFIN",
+"industry": "Financial Services"
+},
+{
+"ticker": "CIPLA",
+"industry": "Healthcare"
+},
+{
+"ticker": "CUB",
+"industry": "Financial Services"
+},
+{
+"ticker": "CLEANMAX",
+"industry": "Power"
+},
+{
+"ticker": "CLEAN",
+"industry": "Chemicals"
+},
+{
+"ticker": "COALINDIA",
+"industry": "Oil Gas & Consumable Fuels"
+},
+{
+"ticker": "COCHINSHIP",
+"industry": "Capital Goods"
+},
+{
+"ticker": "COFORGE",
+"industry": "Information Technology"
+},
+{
+"ticker": "COHANCE",
+"industry": "Healthcare"
+},
+{
+"ticker": "COLPAL",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "CAMS",
+"industry": "Financial Services"
+},
+{
+"ticker": "CONCORDBIO",
+"industry": "Healthcare"
+},
+{
+"ticker": "CONCOR",
+"industry": "Services"
+},
+{
+"ticker": "COROMANDEL",
+"industry": "Chemicals"
+},
+{
+"ticker": "CRAFTSMAN",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "CREDITACC",
+"industry": "Financial Services"
+},
+{
+"ticker": "CROMPTON",
+"industry": "Consumer Durables"
+},
+{
+"ticker": "CUMMINSIND",
+"industry": "Capital Goods"
+},
+{
+"ticker": "CUPID",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "CYIENT",
+"industry": "Information Technology"
+},
+{
+"ticker": "DLF",
+"industry": "Realty"
+},
+{
+"ticker": "DOMS",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "DABUR",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "DALBHARAT",
+"industry": "Construction Materials"
+},
+{
+"ticker": "DATAPATTNS",
+"industry": "Capital Goods"
+},
+{
+"ticker": "DEEPAKFERT",
+"industry": "Chemicals"
+},
+{
+"ticker": "DEEPAKNTR",
+"industry": "Chemicals"
+},
+{
+"ticker": "DELHIVERY",
+"industry": "Services"
+},
+{
+"ticker": "DEVYANI",
+"industry": "Consumer Services"
+},
+{
+"ticker": "DIVISLAB",
+"industry": "Healthcare"
+},
+{
+"ticker": "DIXON",
+"industry": "Consumer Durables"
+},
+{
+"ticker": "LALPATHLAB",
+"industry": "Healthcare"
+},
+{
+"ticker": "DRREDDY",
+"industry": "Healthcare"
+},
+{
+"ticker": "EIDPARRY",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "EIHOTEL",
+"industry": "Consumer Services"
+},
+{
+"ticker": "EMBASSY",
+"industry": "Realty"
+},
+{
+"ticker": "EICHERMOT",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "ELECON",
+"industry": "Capital Goods"
+},
+{
+"ticker": "ELGIEQUIP",
+"industry": "Capital Goods"
+},
+{
+"ticker": "EMAMILTD",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "EMCURE",
+"industry": "Healthcare"
+},
+{
+"ticker": "EMMVEE",
+"industry": "Capital Goods"
+},
+{
+"ticker": "ENDURANCE",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "ENGINERSIN",
+"industry": "Construction"
+},
+{
+"ticker": "ESCORTS",
+"industry": "Capital Goods"
+},
+{
+"ticker": "ETERNAL",
+"industry": "Consumer Services"
+},
+{
+"ticker": "EXIDEIND",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "NYKAA",
+"industry": "Consumer Services"
+},
+{
+"ticker": "FEDERALBNK",
+"industry": "Financial Services"
+},
+{
+"ticker": "FACT",
+"industry": "Chemicals"
+},
+{
+"ticker": "FINCABLES",
+"industry": "Capital Goods"
+},
+{
+"ticker": "FSL",
+"industry": "Services"
+},
+{
+"ticker": "FIVESTAR",
+"industry": "Financial Services"
+},
+{
+"ticker": "FORCEMOT",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "FORTIS",
+"industry": "Healthcare"
+},
+{
+"ticker": "FRACTAL",
+"industry": "Information Technology"
+},
+{
+"ticker": "GAIL",
+"industry": "Oil Gas & Consumable Fuels"
+},
+{
+"ticker": "GVT&D",
+"industry": "Capital Goods"
+},
+{
+"ticker": "GMRAIRPORT",
+"industry": "Services"
+},
+{
+"ticker": "GABRIEL",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "GALLANTT",
+"industry": "Capital Goods"
+},
+{
+"ticker": "GRSE",
+"industry": "Capital Goods"
+},
+{
+"ticker": "GICRE",
+"industry": "Financial Services"
+},
+{
+"ticker": "GILLETTE",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "GLAND",
+"industry": "Healthcare"
+},
+{
+"ticker": "GLAXO",
+"industry": "Healthcare"
+},
+{
+"ticker": "GLENMARK",
+"industry": "Healthcare"
+},
+{
+"ticker": "MEDANTA",
+"industry": "Healthcare"
+},
+{
+"ticker": "GPIL",
+"industry": "Capital Goods"
+},
+{
+"ticker": "GODFRYPHLP",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "GODREJCP",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "GODREJIND",
+"industry": "Diversified"
+},
+{
+"ticker": "GODREJPROP",
+"industry": "Realty"
+},
+{
+"ticker": "GRANULES",
+"industry": "Healthcare"
+},
+{
+"ticker": "GRAPHITE",
+"industry": "Capital Goods"
+},
+{
+"ticker": "GRASIM",
+"industry": "Construction Materials"
+},
+{
+"ticker": "GRAVITA",
+"industry": "Metals & Mining"
+},
+{
+"ticker": "GESHIP",
+"industry": "Services"
+},
+{
+"ticker": "FLUOROCHEM",
+"industry": "Chemicals"
+},
+{
+"ticker": "GMDCLTD",
+"industry": "Metals & Mining"
+},
+{
+"ticker": "HBLENGINE",
+"industry": "Capital Goods"
+},
+{
+"ticker": "HCLTECH",
+"industry": "Information Technology"
+},
+{
+"ticker": "HDBFS",
+"industry": "Financial Services"
+},
+{
+"ticker": "HDFCAMC",
+"industry": "Financial Services"
+},
+{
+"ticker": "HDFCBANK",
+"industry": "Financial Services"
+},
+{
+"ticker": "HDFCLIFE",
+"industry": "Financial Services"
+},
+{
+"ticker": "HEGAM",
+"industry": "Capital Goods"
+},
+{
+"ticker": "HFCL",
+"industry": "Telecommunication"
+},
+{
+"ticker": "HAVELLS",
+"industry": "Consumer Durables"
+},
+{
+"ticker": "HEROMOTOCO",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "HEXT",
+"industry": "Information Technology"
+},
+{
+"ticker": "HSCL",
+"industry": "Chemicals"
+},
+{
+"ticker": "HINDALCO",
+"industry": "Metals & Mining"
+},
+{
+"ticker": "HAL",
+"industry": "Capital Goods"
+},
+{
+"ticker": "HINDCOPPER",
+"industry": "Metals & Mining"
+},
+{
+"ticker": "HINDPETRO",
+"industry": "Oil Gas & Consumable Fuels"
+},
+{
+"ticker": "HINDUNILVR",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "HINDZINC",
+"industry": "Metals & Mining"
+},
+{
+"ticker": "POWERINDIA",
+"industry": "Capital Goods"
+},
+{
+"ticker": "HOMEFIRST",
+"industry": "Financial Services"
+},
+{
+"ticker": "HONASA",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "HONAUT",
+"industry": "Capital Goods"
+},
+{
+"ticker": "HUDCO",
+"industry": "Financial Services"
+},
+{
+"ticker": "HYUNDAI",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "ICICIBANK",
+"industry": "Financial Services"
+},
+{
+"ticker": "ICICILIFE",
+"industry": "Financial Services"
+},
+{
+"ticker": "ICICIGI",
+"industry": "Financial Services"
+},
+{
+"ticker": "ICICIAMC",
+"industry": "Financial Services"
+},
+{
+"ticker": "IDBI",
+"industry": "Financial Services"
+},
+{
+"ticker": "IDFCFIRSTB",
+"industry": "Financial Services"
+},
+{
+"ticker": "IFCI",
+"industry": "Financial Services"
+},
+{
+"ticker": "IIFL",
+"industry": "Financial Services"
+},
+{
+"ticker": "INOXINDIA",
+"industry": "Capital Goods"
+},
+{
+"ticker": "IRB",
+"industry": "Construction"
+},
+{
+"ticker": "IRCON",
+"industry": "Construction"
+},
+{
+"ticker": "ITCHOTELS",
+"industry": "Consumer Services"
+},
+{
+"ticker": "ITC",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "ITI",
+"industry": "Telecommunication"
+},
+{
+"ticker": "INDIACEM",
+"industry": "Construction Materials"
+},
+{
+"ticker": "INDIAMART",
+"industry": "Consumer Services"
+},
+{
+"ticker": "INDIANB",
+"industry": "Financial Services"
+},
+{
+"ticker": "IEX",
+"industry": "Financial Services"
+},
+{
+"ticker": "INDHOTEL",
+"industry": "Consumer Services"
+},
+{
+"ticker": "IOC",
+"industry": "Oil Gas & Consumable Fuels"
+},
+{
+"ticker": "IOB",
+"industry": "Financial Services"
+},
+{
+"ticker": "IRCTC",
+"industry": "Consumer Services"
+},
+{
+"ticker": "IRFC",
+"industry": "Financial Services"
+},
+{
+"ticker": "IREDA",
+"industry": "Financial Services"
+},
+{
+"ticker": "IGL",
+"industry": "Oil Gas & Consumable Fuels"
+},
+{
+"ticker": "INDUSTOWER",
+"industry": "Telecommunication"
+},
+{
+"ticker": "INDUSINDBK",
+"industry": "Financial Services"
+},
+{
+"ticker": "NAUKRI",
+"industry": "Consumer Services"
+},
+{
+"ticker": "INFY",
+"industry": "Information Technology"
+},
+{
+"ticker": "INOXWIND",
+"industry": "Capital Goods"
+},
+{
+"ticker": "INTELLECT",
+"industry": "Information Technology"
+},
+{
+"ticker": "INDIGO",
+"industry": "Services"
+},
+{
+"ticker": "IGIL",
+"industry": "Services"
+},
+{
+"ticker": "IKS",
+"industry": "Information Technology"
+},
+{
+"ticker": "IPCALAB",
+"industry": "Healthcare"
+},
+{
+"ticker": "JKCEMENT",
+"industry": "Construction Materials"
+},
+{
+"ticker": "JBMA",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "JKTYRE",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "JMFINANCIL",
+"industry": "Financial Services"
+},
+{
+"ticker": "JSWCEMENT",
+"industry": "Construction Materials"
+},
+{
+"ticker": "JSWENERGY",
+"industry": "Power"
+},
+{
+"ticker": "JSWINFRA",
+"industry": "Services"
+},
+{
+"ticker": "JSWSTEEL",
+"industry": "Metals & Mining"
+},
+{
+"ticker": "JAINREC",
+"industry": "Metals & Mining"
+},
+{
+"ticker": "JPPOWER",
+"industry": "Power"
+},
+{
+"ticker": "J&KBANK",
+"industry": "Financial Services"
+},
+{
+"ticker": "JINDALSAW",
+"industry": "Capital Goods"
+},
+{
+"ticker": "JSL",
+"industry": "Metals & Mining"
+},
+{
+"ticker": "JINDALSTEL",
+"industry": "Metals & Mining"
+},
+{
+"ticker": "JIOFIN",
+"industry": "Financial Services"
+},
+{
+"ticker": "JUBLFOOD",
+"industry": "Consumer Services"
+},
+{
+"ticker": "JUBLINGREA",
+"industry": "Chemicals"
+},
+{
+"ticker": "JWL",
+"industry": "Capital Goods"
+},
+{
+"ticker": "JYOTICNC",
+"industry": "Capital Goods"
+},
+{
+"ticker": "KPRMILL",
+"industry": "Textiles"
+},
+{
+"ticker": "KEI",
+"industry": "Capital Goods"
+},
+{
+"ticker": "KPITTECH",
+"industry": "Information Technology"
+},
+{
+"ticker": "KSB",
+"industry": "Capital Goods"
+},
+{
+"ticker": "KAJARIACER",
+"industry": "Consumer Durables"
+},
+{
+"ticker": "KPIL",
+"industry": "Construction"
+},
+{
+"ticker": "KALYANKJIL",
+"industry": "Consumer Durables"
+},
+{
+"ticker": "KARURVYSYA",
+"industry": "Financial Services"
+},
+{
+"ticker": "KAYNES",
+"industry": "Capital Goods"
+},
+{
+"ticker": "KEC",
+"industry": "Construction"
+},
+{
+"ticker": "KFINTECH",
+"industry": "Financial Services"
+},
+{
+"ticker": "KIRLOSBROS",
+"industry": "Capital Goods"
+},
+{
+"ticker": "KIRLOSENG",
+"industry": "Capital Goods"
+},
+{
+"ticker": "KOTAKBANK",
+"industry": "Financial Services"
+},
+{
+"ticker": "KIMS",
+"industry": "Healthcare"
+},
+{
+"ticker": "LTF",
+"industry": "Financial Services"
+},
+{
+"ticker": "LTTS",
+"industry": "Information Technology"
+},
+{
+"ticker": "LGEINDIA",
+"industry": "Consumer Durables"
+},
+{
+"ticker": "LICHSGFIN",
+"industry": "Financial Services"
+},
+{
+"ticker": "LTFOODS",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "LTM",
+"industry": "Information Technology"
+},
+{
+"ticker": "LT",
+"industry": "Construction"
+},
+{
+"ticker": "LAURUSLABS",
+"industry": "Healthcare"
+},
+{
+"ticker": "LEMONTREE",
+"industry": "Consumer Services"
+},
+{
+"ticker": "LENSKART",
+"industry": "Consumer Services"
+},
+{
+"ticker": "LICI",
+"industry": "Financial Services"
+},
+{
+"ticker": "LINDEINDIA",
+"industry": "Chemicals"
+},
+{
+"ticker": "LLOYDSME",
+"industry": "Metals & Mining"
+},
+{
+"ticker": "LODHA",
+"industry": "Realty"
+},
+{
+"ticker": "LUPIN",
+"industry": "Healthcare"
+},
+{
+"ticker": "MMTC",
+"industry": "Services"
+},
+{
+"ticker": "MRF",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "MTARTECH",
+"industry": "Capital Goods"
+},
+{
+"ticker": "MGL",
+"industry": "Oil Gas & Consumable Fuels"
+},
+{
+"ticker": "M&MFIN",
+"industry": "Financial Services"
+},
+{
+"ticker": "M&M",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "MANAPPURAM",
+"industry": "Financial Services"
+},
+{
+"ticker": "MRPL",
+"industry": "Oil Gas & Consumable Fuels"
+},
+{
+"ticker": "MANKIND",
+"industry": "Healthcare"
+},
+{
+"ticker": "MARICO",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "MARUTI",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "MFSL",
+"industry": "Financial Services"
+},
+{
+"ticker": "MAXHEALTH",
+"industry": "Healthcare"
+},
+{
+"ticker": "MAZDOCK",
+"industry": "Capital Goods"
+},
+{
+"ticker": "MEESHO",
+"industry": "Consumer Services"
+},
+{
+"ticker": "MINDACORP",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "MSUMI",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "MOTILALOFS",
+"industry": "Financial Services"
+},
+{
+"ticker": "MPHASIS",
+"industry": "Information Technology"
+},
+{
+"ticker": "MCX",
+"industry": "Financial Services"
+},
+{
+"ticker": "MUTHOOTFIN",
+"industry": "Financial Services"
+},
+{
+"ticker": "NATCOPHARM",
+"industry": "Healthcare"
+},
+{
+"ticker": "NBCC",
+"industry": "Construction"
+},
+{
+"ticker": "NCC",
+"industry": "Construction"
+},
+{
+"ticker": "NHPC",
+"industry": "Power"
+},
+{
+"ticker": "NLCINDIA",
+"industry": "Power"
+},
+{
+"ticker": "NMDC",
+"industry": "Metals & Mining"
+},
+{
+"ticker": "NSLNISP",
+"industry": "Metals & Mining"
+},
+{
+"ticker": "NTPCGREEN",
+"industry": "Power"
+},
+{
+"ticker": "NTPC",
+"industry": "Power"
+},
+{
+"ticker": "NH",
+"industry": "Healthcare"
+},
+{
+"ticker": "NATIONALUM",
+"industry": "Metals & Mining"
+},
+{
+"ticker": "NAVA",
+"industry": "Power"
+},
+{
+"ticker": "NAVINFLUOR",
+"industry": "Chemicals"
+},
+{
+"ticker": "NESTLEIND",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "NETWEB",
+"industry": "Information Technology"
+},
+{
+"ticker": "NEULANDLAB",
+"industry": "Healthcare"
+},
+{
+"ticker": "NAM-INDIA",
+"industry": "Financial Services"
+},
+{
+"ticker": "NUVAMA",
+"industry": "Financial Services"
+},
+{
+"ticker": "NUVOCO",
+"industry": "Construction Materials"
+},
+{
+"ticker": "OBEROIRLTY",
+"industry": "Realty"
+},
+{
+"ticker": "ONGC",
+"industry": "Oil Gas & Consumable Fuels"
+},
+{
+"ticker": "OIL",
+"industry": "Oil Gas & Consumable Fuels"
+},
+{
+"ticker": "OLAELEC",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "OLECTRA",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "PAYTM",
+"industry": "Financial Services"
+},
+{
+"ticker": "ONESOURCE",
+"industry": "Healthcare"
+},
+{
+"ticker": "OFSS",
+"industry": "Information Technology"
+},
+{
+"ticker": "POLICYBZR",
+"industry": "Financial Services"
+},
+{
+"ticker": "PCBL",
+"industry": "Chemicals"
+},
+{
+"ticker": "PGEL",
+"industry": "Consumer Durables"
+},
+{
+"ticker": "PIIND",
+"industry": "Chemicals"
+},
+{
+"ticker": "PNBHOUSING",
+"industry": "Financial Services"
+},
+{
+"ticker": "PTCIL",
+"industry": "Capital Goods"
+},
+{
+"ticker": "PVRINOX",
+"industry": "Media Entertainment & Publication"
+},
+{
+"ticker": "PAGEIND",
+"industry": "Textiles"
+},
+{
+"ticker": "PARADEEP",
+"industry": "Chemicals"
+},
+{
+"ticker": "PATANJALI",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "PERSISTENT",
+"industry": "Information Technology"
+},
+{
+"ticker": "PETRONET",
+"industry": "Oil Gas & Consumable Fuels"
+},
+{
+"ticker": "PHOENIXLTD",
+"industry": "Realty"
+},
+{
+"ticker": "PWL",
+"industry": "Consumer Services"
+},
+{
+"ticker": "PIDILITIND",
+"industry": "Chemicals"
+},
+{
+"ticker": "PINELABS",
+"industry": "Financial Services"
+},
+{
+"ticker": "PIRAMALFIN",
+"industry": "Financial Services"
+},
+{
+"ticker": "PPLPHARMA",
+"industry": "Healthcare"
+},
+{
+"ticker": "POLYMED",
+"industry": "Healthcare"
+},
+{
+"ticker": "POLYCAB",
+"industry": "Capital Goods"
+},
+{
+"ticker": "POONAWALLA",
+"industry": "Financial Services"
+},
+{
+"ticker": "PFC",
+"industry": "Financial Services"
+},
+{
+"ticker": "POWERGRID",
+"industry": "Power"
+},
+{
+"ticker": "PREMIERENE",
+"industry": "Capital Goods"
+},
+{
+"ticker": "PRESTIGE",
+"industry": "Realty"
+},
+{
+"ticker": "PFOCUS",
+"industry": "Media Entertainment & Publication"
+},
+{
+"ticker": "PRIVISCL",
+"industry": "Chemicals"
+},
+{
+"ticker": "PNB",
+"industry": "Financial Services"
+},
+{
+"ticker": "RRKABEL",
+"industry": "Capital Goods"
+},
+{
+"ticker": "RBLBANK",
+"industry": "Financial Services"
+},
+{
+"ticker": "RECLTD",
+"industry": "Financial Services"
+},
+{
+"ticker": "RHIM",
+"industry": "Capital Goods"
+},
+{
+"ticker": "RITES",
+"industry": "Construction"
+},
+{
+"ticker": "RADICO",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "RVNL",
+"industry": "Construction"
+},
+{
+"ticker": "RAILTEL",
+"industry": "Telecommunication"
+},
+{
+"ticker": "RAINBOW",
+"industry": "Healthcare"
+},
+{
+"ticker": "RKFORGE",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "REDINGTON",
+"industry": "Services"
+},
+{
+"ticker": "RELIANCE",
+"industry": "Oil Gas & Consumable Fuels"
+},
+{
+"ticker": "RPOWER",
+"industry": "Power"
+},
+{
+"ticker": "RUBICON",
+"industry": "Healthcare"
+},
+{
+"ticker": "SBICARD",
+"industry": "Financial Services"
+},
+{
+"ticker": "SBILIFE",
+"industry": "Financial Services"
+},
+{
+"ticker": "SJVN",
+"industry": "Power"
+},
+{
+"ticker": "SHRIPISTON",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "SRF",
+"industry": "Chemicals"
+},
+{
+"ticker": "SAGILITY",
+"industry": "Information Technology"
+},
+{
+"ticker": "SAILIFE",
+"industry": "Healthcare"
+},
+{
+"ticker": "SAMMAANCAP",
+"industry": "Financial Services"
+},
+{
+"ticker": "MOTHERSON",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "SANSERA",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "SARDAEN",
+"industry": "Metals & Mining"
+},
+{
+"ticker": "SCHAEFFLER",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "SCHNEIDER",
+"industry": "Capital Goods"
+},
+{
+"ticker": "SCI",
+"industry": "Services"
+},
+{
+"ticker": "SHREECEM",
+"industry": "Construction Materials"
+},
+{
+"ticker": "SHRIRAMFIN",
+"industry": "Financial Services"
+},
+{
+"ticker": "SHYAMMETL",
+"industry": "Capital Goods"
+},
+{
+"ticker": "ENRIN",
+"industry": "Capital Goods"
+},
+{
+"ticker": "SIEMENS",
+"industry": "Capital Goods"
+},
+{
+"ticker": "SIGNATURE",
+"industry": "Realty"
+},
+{
+"ticker": "SOBHA",
+"industry": "Realty"
+},
+{
+"ticker": "SOLARINDS",
+"industry": "Chemicals"
+},
+{
+"ticker": "SONACOMS",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "STARHEALTH",
+"industry": "Financial Services"
+},
+{
+"ticker": "SBIN",
+"industry": "Financial Services"
+},
+{
+"ticker": "SAIL",
+"industry": "Metals & Mining"
+},
+{
+"ticker": "STLTECH",
+"industry": "Telecommunication"
+},
+{
+"ticker": "SUMICHEM",
+"industry": "Chemicals"
+},
+{
+"ticker": "SUNPHARMA",
+"industry": "Healthcare"
+},
+{
+"ticker": "SUNTV",
+"industry": "Media Entertainment & Publication"
+},
+{
+"ticker": "SUNDARMFIN",
+"industry": "Financial Services"
+},
+{
+"ticker": "SUPREMEIND",
+"industry": "Capital Goods"
+},
+{
+"ticker": "SUZLON",
+"industry": "Capital Goods"
+},
+{
+"ticker": "SWANCORP",
+"industry": "Chemicals"
+},
+{
+"ticker": "SWIGGY",
+"industry": "Consumer Services"
+},
+{
+"ticker": "SYNGENE",
+"industry": "Healthcare"
+},
+{
+"ticker": "SYRMA",
+"industry": "Capital Goods"
+},
+{
+"ticker": "TBOTEK",
+"industry": "Consumer Services"
+},
+{
+"ticker": "TDPOWERSYS",
+"industry": "Capital Goods"
+},
+{
+"ticker": "TVSMOTOR",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "TATACAP",
+"industry": "Financial Services"
+},
+{
+"ticker": "TATACHEM",
+"industry": "Chemicals"
+},
+{
+"ticker": "TATACOMM",
+"industry": "Telecommunication"
+},
+{
+"ticker": "TCS",
+"industry": "Information Technology"
+},
+{
+"ticker": "TATACONSUM",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "TATAELXSI",
+"industry": "Information Technology"
+},
+{
+"ticker": "TATAINVEST",
+"industry": "Financial Services"
+},
+{
+"ticker": "TMCV",
+"industry": "Capital Goods"
+},
+{
+"ticker": "TMPV",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "TATAPOWER",
+"industry": "Power"
+},
+{
+"ticker": "TATASTEEL",
+"industry": "Metals & Mining"
+},
+{
+"ticker": "TATATECH",
+"industry": "Information Technology"
+},
+{
+"ticker": "TTML",
+"industry": "Telecommunication"
+},
+{
+"ticker": "TECHM",
+"industry": "Information Technology"
+},
+{
+"ticker": "TECHNOE",
+"industry": "Construction"
+},
+{
+"ticker": "TEGA",
+"industry": "Capital Goods"
+},
+{
+"ticker": "TEJASNET",
+"industry": "Telecommunication"
+},
+{
+"ticker": "TENNIND",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "THANGAMAYL",
+"industry": "Consumer Durables"
+},
+{
+"ticker": "NIACL",
+"industry": "Financial Services"
+},
+{
+"ticker": "RAMCOCEM",
+"industry": "Construction Materials"
+},
+{
+"ticker": "THERMAX",
+"industry": "Capital Goods"
+},
+{
+"ticker": "TIMKEN",
+"industry": "Capital Goods"
+},
+{
+"ticker": "TITAGARH",
+"industry": "Capital Goods"
+},
+{
+"ticker": "TITAN",
+"industry": "Consumer Durables"
+},
+{
+"ticker": "TORNTPHARM",
+"industry": "Healthcare"
+},
+{
+"ticker": "TORNTPOWER",
+"industry": "Power"
+},
+{
+"ticker": "TARIL",
+"industry": "Capital Goods"
+},
+{
+"ticker": "TRENT",
+"industry": "Consumer Services"
+},
+{
+"ticker": "TRIDENT",
+"industry": "Textiles"
+},
+{
+"ticker": "TRITURBINE",
+"industry": "Capital Goods"
+},
+{
+"ticker": "TIINDIA",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "UCOBANK",
+"industry": "Financial Services"
+},
+{
+"ticker": "UNOMINDA",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "UPL",
+"industry": "Chemicals"
+},
+{
+"ticker": "UTIAMC",
+"industry": "Financial Services"
+},
+{
+"ticker": "ULTRACEMCO",
+"industry": "Construction Materials"
+},
+{
+"ticker": "UNIONBANK",
+"industry": "Financial Services"
+},
+{
+"ticker": "UBL",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "UNITDSPR",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "URBANCO",
+"industry": "Consumer Services"
+},
+{
+"ticker": "USHAMART",
+"industry": "Capital Goods"
+},
+{
+"ticker": "VTL",
+"industry": "Textiles"
+},
+{
+"ticker": "VBL",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "VAML",
+"industry": "Metals & Mining"
+},
+{
+"ticker": "VISL",
+"industry": "Metals & Mining"
+},
+{
+"ticker": "VEDL",
+"industry": "Metals & Mining"
+},
+{
+"ticker": "VOGL",
+"industry": "Oil Gas & Consumable Fuels"
+},
+{
+"ticker": "VEDPOWER",
+"industry": "Power"
+},
+{
+"ticker": "VIJAYA",
+"industry": "Healthcare"
+},
+{
+"ticker": "VMM",
+"industry": "Consumer Services"
+},
+{
+"ticker": "IDEA",
+"industry": "Telecommunication"
+},
+{
+"ticker": "VOLTAS",
+"industry": "Consumer Durables"
+},
+{
+"ticker": "WAAREEENER",
+"industry": "Capital Goods"
+},
+{
+"ticker": "WELCORP",
+"industry": "Capital Goods"
+},
+{
+"ticker": "WELSPUNLIV",
+"industry": "Textiles"
+},
+{
+"ticker": "WHIRLPOOL",
+"industry": "Consumer Durables"
+},
+{
+"ticker": "WIPRO",
+"industry": "Information Technology"
+},
+{
+"ticker": "WOCKPHARMA",
+"industry": "Healthcare"
+},
+{
+"ticker": "YESBANK",
+"industry": "Financial Services"
+},
+{
+"ticker": "ZFCVINDIA",
+"industry": "Automobile and Auto Components"
+},
+{
+"ticker": "ZEEL",
+"industry": "Media Entertainment & Publication"
+},
+{
+"ticker": "ZENTEC",
+"industry": "Capital Goods"
+},
+{
+"ticker": "ZENSARTECH",
+"industry": "Information Technology"
+},
+{
+"ticker": "ZYDUSLIFE",
+"industry": "Healthcare"
+},
+{
+"ticker": "ZYDUSWELL",
+"industry": "Fast Moving Consumer Goods"
+},
+{
+"ticker": "ECLERX",
+"industry": "Services"
+}
+]
+}

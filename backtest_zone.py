@@ -30,9 +30,14 @@ Exits: 3R / 40 days, or 3×ATR chandelier trail (60 days).
 Random entries (every 7th bar) with the same filter/stop/exit are the baseline;
 for the region stop they must also have a line within 2 ATR below the close.
 Writes zone.json.
+
+UNIVERSE=nifty500 (env): tests your stocks.json list plus the Nifty 500
+(nifty500.json) and reports "mine", "new" (Nifty 500 stocks not on your list)
+and "all" separately. Writes zone500.json.
 """
 
 import json
+import os
 from datetime import datetime, timezone, timedelta
 
 import numpy as np
@@ -42,7 +47,7 @@ import yfinance as yf
 import backtest_variants as bv
 import indicators
 
-ENTRIES = ("Region bounce", "Region bounce x2", "Above all", "MACD turn",
+ENTRIES = ("Region bounce", "Region bounce x2", "Above all", "Oversold", "MACD turn",
            "MACD+region", "MACD+above all", "MACD+majority")
 FILTERS = ("none", "mkt")
 STOPS = ("atr", "region")
@@ -89,6 +94,7 @@ def signals(x, L, rs_ok):
         "Region bounce": bounce,
         "Region bounce x2": bounce & x2,
         "Above all": above_all & ~np.concatenate([[True], above_all[:-1]]),
+        "Oversold": a200 & (x["rsi"].to_numpy() < 35),
         "MACD turn": turn,
         "MACD+region": turn & (near2 >= 2),
         "MACD+above all": turn & above_all,
@@ -136,9 +142,18 @@ def simulate(a, i, stop, exit_name):
 
 def main():
     now = datetime.now(IST)
-    universe = bv.load_universe()
-    tickers = sorted(universe)
-    print(f"AVWAP region backtest — {now:%d %b %Y %H:%M IST} — {len(tickers)} stocks")
+    mine = set(bv.load_universe())
+    group = {t: "mine" for t in mine}
+    wide = os.environ.get("UNIVERSE", "") == "nifty500"
+    if wide:
+        with open("nifty500.json") as f:
+            for r in json.load(f)["stocks"]:
+                group.setdefault(r["ticker"], "new")
+    tickers = sorted(group)
+    groups = ("mine", "new", "all") if wide else ("all",)
+    out_file = "zone500.json" if wide else "zone.json"
+    print(f"AVWAP region backtest — {now:%d %b %Y %H:%M IST} — {len(tickers)} stocks "
+          f"({sum(g == 'mine' for g in group.values())} mine, {sum(g == 'new' for g in group.values())} new)")
     nifty = yf.download("^NSEI", period=f"{bv.YEARS}y", interval="1d", auto_adjust=True, progress=False)
     if hasattr(nifty.columns, "levels"):
         nifty.columns = nifty.columns.get_level_values(0)
@@ -146,8 +161,8 @@ def main():
     risk_off = (nc < nc.rolling(50).mean()) & (nc < nc.rolling(200).mean())
     n_ret63 = nc / nc.shift(63) - 1
 
-    res = {(e, f, s, x): {"IS": [], "OOS": []} for e in ENTRIES for f in FILTERS for s in STOPS for x in EXITS}
-    base = {(f, s, x): {"IS": [], "OOS": []} for f in FILTERS for s in STOPS for x in EXITS}
+    res = {(g, e, f, s, x): {"IS": [], "OOS": []} for g in groups for e in ENTRIES for f in FILTERS for s in STOPS for x in EXITS}
+    base = {(g, f, s, x): {"IS": [], "OOS": []} for g in groups for f in FILTERS for s in STOPS for x in EXITS}
     failed = []
     for b in range(0, len(tickers), 40):
         batch = tickers[b:b + 40]
@@ -174,7 +189,8 @@ def main():
                                 if valid[i] and fm[i]:
                                     r = simulate(a, i, sv[i], ex)
                                     if r:
-                                        base[(f, s, ex)][period[i]].append(r)
+                                        for g in {group[t], "all"} & set(groups):
+                                            base[(g, f, s, ex)][period[i]].append(r)
                             for e, mask in ent.items():
                                 busy = -1
                                 for i in np.flatnonzero(mask & fm & valid):
@@ -182,7 +198,8 @@ def main():
                                         continue
                                     r = simulate(a, i, sv[i], ex)
                                     if r:
-                                        res[(e, f, s, ex)][period[i]].append(r)
+                                        for g in {group[t], "all"} & set(groups):
+                                            res[(g, e, f, s, ex)][period[i]].append(r)
                                         busy = i + r[1]
             except Exception as err:  # noqa: BLE001
                 failed.append(t)
@@ -190,27 +207,27 @@ def main():
         print(f"  … {min(b + 40, len(tickers))}/{len(tickers)}")
 
     rows = []
-    for (e, f, s, ex), d in res.items():
+    for (g, e, f, s, ex), d in res.items():
         IS, OOS = bv.stats(d["IS"]), bv.stats(d["OOS"])
-        bb = base[(f, s, ex)]
+        bb = base[(g, f, s, ex)]
         bIS, bOOS = bv.stats(bb["IS"]), bv.stats(bb["OOS"])
         e_is = round(IS["avg_r"] - bIS["avg_r"], 3) if IS["n"] and bIS["n"] else None
         e_oos = round(OOS["avg_r"] - bOOS["avg_r"], 3) if OOS["n"] and bOOS["n"] else None
         enough = IS["n"] >= 100 and OOS["n"] >= 40
         robust = bool(enough and e_is is not None and e_oos is not None and e_is >= 0.05 and e_oos >= 0.05
                       and IS["avg_r"] > 0.05 and OOS["avg_r"] > 0.05)
-        rows.append({"entry": e, "filter": f, "stop": s, "exit": ex, "is": IS, "oos": OOS,
+        rows.append({"group": g, "entry": e, "filter": f, "stop": s, "exit": ex, "is": IS, "oos": OOS,
                      "base_is": bIS.get("avg_r"), "base_oos": bOOS.get("avg_r"), "edge_is": e_is, "edge_oos": e_oos,
                      "enough": enough, "robust": robust,
                      "score": round(min(e_is, e_oos), 3) if enough and e_is is not None and e_oos is not None else None})
     rows.sort(key=lambda r: (r["score"] is None, -(r["score"] or 0)))
-    with open("zone.json", "w") as fh:
+    with open(out_file, "w") as fh:
         json.dump({"updated_at_readable": now.strftime("%d %b %Y %H:%M IST"), "variants": rows, "failed": failed}, fh,
                   separators=(",", ":"))
     for r in rows:
-        print(f"{r['entry']:17} {r['filter']:5} {r['stop']:6} {r['exit']:7} IS {r['is']['n']:>5} {r['is'].get('avg_r', 0):>6} "
+        print(f"{r['group']:4} {r['entry']:17} {r['filter']:5} {r['stop']:6} {r['exit']:7} IS {r['is']['n']:>5} {r['is'].get('avg_r', 0):>6} "
               f"OOS {r['oos']['n']:>5} {r['oos'].get('avg_r', 0):>6} edge {r['edge_is']} / {r['edge_oos']} {r['robust']}")
-    print(f"✓ zone.json — {sum(r['robust'] for r in rows)} robust of {len(rows)}, {len(failed)} failed")
+    print(f"✓ {out_file} — {sum(r['robust'] for r in rows)} robust of {len(rows)}, {len(failed)} failed")
 
 
 if __name__ == "__main__":
