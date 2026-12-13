@@ -7,6 +7,7 @@ Runs daily via GitHub Actions at 9:00 AM IST (3:30 UTC).
 
 import json
 import math
+import numpy as np
 import yfinance as yf
 import candles
 import indicators
@@ -157,9 +158,32 @@ def avwap_universe(prices):
     return sorted(mine, key=key, reverse=True)[:AVWAP_N], basis
 
 
+CHART_BARS = 126       # ~6 months of candles in avwap_charts.json
+
+
+def _chart(df, A, ho, hc):
+    """Last CHART_BARS daily candles + each current AVWAP line drawn from its anchor
+    (like TradingView's anchored VWAP tool), for the dashboard's chart pop-up."""
+    o, h, l, c = (df[k].to_numpy(dtype=float) for k in ("Open", "High", "Low", "Close"))
+    v = np.nan_to_num(df["Volume"].to_numpy(dtype=float), nan=0.0)
+    tp = (h + l + c) / 3
+    n, s = len(c), max(0, len(c) - CHART_BARS)
+    lines = []
+    for a in sorted({int(x) for x in A[-1] if x >= 0}):
+        cv = np.cumsum(v[a:])
+        with np.errstate(invalid="ignore", divide="ignore"):
+            line = np.cumsum(tp[a:] * v[a:]) / cv
+        full = [None] * a + [_r(x) for x in line]
+        lines.append({"d": str(df.index[a].date()), "g": bool(hc[a] > ho[a]), "v": full[s:]})
+    return {"t": [str(x.date()) for x in df.index[s:]],
+            "o": [_r(x) for x in o[s:]], "h": [_r(x) for x in h[s:]],
+            "l": [_r(x) for x in l[s:]], "c": [_r(x) for x in c[s:]], "lines": lines}
+
+
 def add_ha_avwaps(prices, universe):
     """Adds tech.ha_av (5 Heikin Ashi AVWAP lines, 3 years) and the MACD + AVWAP
-    region signal. Same rules as backtest_zone.py."""
+    region signal (same rules as backtest_zone.py). Returns chart data per ticker."""
+    charts = {}
     syms = [t + ".NS" for t in universe]
     raw = yf.download(syms, period="3y", interval="1d", group_by="ticker",
                       threads=False, progress=False, auto_adjust=False)
@@ -172,6 +196,7 @@ def add_ha_avwaps(prices, universe):
             L, A = indicators.ha_lines(df)
             o, h, l, c = (df[k].to_numpy(dtype=float) for k in ("Open", "High", "Low", "Close"))
             ho, hc = indicators.heikin_ashi(o, h, l, c)
+            charts[t] = _chart(df, A, ho, hc)
             lines = []
             for j in range(L.shape[1]):
                 a = int(A[-1, j])
@@ -192,6 +217,7 @@ def add_ha_avwaps(prices, universe):
             p["tech"] = x
         except Exception as e:  # noqa: BLE001
             print(f"  AVWAP failed for {t}: {e}")
+    return charts
 
 
 def fetch_index():
@@ -285,8 +311,10 @@ def main():
     try:
         universe, basis = avwap_universe(prices)
         print(f"  Heikin Ashi AVWAPs for {len(universe)} stocks (by {basis})...")
-        add_ha_avwaps(prices, universe)
+        charts = add_ha_avwaps(prices, universe)
         avwap = {"universe": universe, "basis": basis, "band_pct": AVWAP_BAND}
+        with open("avwap_charts.json", "w") as f:
+            json.dump(charts, f, separators=(",", ":"))
     except Exception as e:  # noqa: BLE001
         print(f"  AVWAP step failed: {e}")
 

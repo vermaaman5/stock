@@ -495,6 +495,8 @@ td.num, th.num { text-align:right; white-space:nowrap; }
           </div>
           <select id="tc-setup" onchange="renderTechnicals()">
             <option value="long">Buy setups (MACD + AVWAP, Oversold, MACD turn)</option>
+            <option value="avsup">On AVWAP support</option>
+            <option value="avres">Near AVWAP resistance</option>
             <option value="Pullback">Watch: pullbacks</option>
             <option value="bullc">Bullish candles</option>
             <option value="bearc">Bearish candles</option>
@@ -516,13 +518,13 @@ td.num, th.num { text-align:right; white-space:nowrap; }
           <thead><tr>
             <th>Ticker</th><th class="num">CMP ₹</th><th class="num">Today</th><th>60 days</th><th>Trend</th>
             <th class="num">vs 20 / 50 / 200 DMA</th><th class="num">RSI</th><th class="num">RS 3M</th><th class="num">Vol ×</th><th class="num">ATR</th>
-            <th class="num" title="Top 100 by market cap: % from the 3 nearest Heikin Ashi AVWAP lines (▲ anchored at a big green HA candle, ▼ at a big red one); bold = within 3%. Other stocks: 52-week high / low / swing high / swing low AVWAPs.">vs AVWAP (nearest)</th>
+            <th title="Top 100 stocks by market cap. On support = price within 3% above an AVWAP line; Near resistance = within 3% below one. Hover the label for each line's price and anchor date; click the ticker to see the lines on a chart.">AVWAP</th>
             <th>Setup</th><th>Candle</th><th>Plan: stop · 3R target · qty</th>
           </tr></thead>
           <tbody id="tc-body"></tbody>
         </table>
       </div>
-      <div class="pf-note"><b>Buy setups</b> (only when the market bar isn’t red): <b>Oversold</b> — above the 200 DMA with RSI under 35. <b>MACD turn</b> — MACD crosses above its signal line while still below zero, price above the 200 DMA, stock beating Nifty over 3 months. These two beat random entries in both 2020–24 and 2025–26. <b>⭐ MACD + AVWAP</b> — a MACD turn with 2+ Heikin Ashi AVWAP lines in the 2 ATR below price (top 100 stocks by market cap); stop just below that region, 3R target. Best result in the backtest (2025–26: 41% win, +0.28R vs −0.08R random) and it did better without the market filter, so it isn’t held back on red days. <b>AVWAP</b> column: % from the 3 nearest lines, bold = within 3% (that’s when Telegram alerts you). <b>Plan:</b> buy near the next open, stop 2×ATR below today’s close, target 3× the risk (or trail a stop 3×ATR below the highest close), exit after 40 days if neither is hit; quantity sized so a stop-out loses your risk per trade (capped at 25% of capital). <b>Pullback</b> = watch (small edge, broke even in 2025–26). <b>Breakout</b> = momentum info only (no edge vs random). <b>Candles</b>: ✓ means confirmed by the next day’s close; hover a candle for its backtested record. Bearish candles on stocks you hold are exit warnings, not short signals. End-of-day data; check the live chart before acting.</div>
+      <div class="pf-note"><b>Buy setups</b> (only when the market bar isn’t red): <b>Oversold</b> — above the 200 DMA with RSI under 35. <b>MACD turn</b> — MACD crosses above its signal line while still below zero, price above the 200 DMA, stock beating Nifty over 3 months. These two beat random entries in both 2020–24 and 2025–26. <b>⭐ MACD + AVWAP</b> — a MACD turn with 2+ Heikin Ashi AVWAP lines in the 2 ATR below price (top 100 stocks by market cap); stop just below that region, 3R target. Best result in the backtest (2025–26: 41% win, +0.28R vs −0.08R random) and it did better without the market filter, so it isn’t held back on red days. <b>AVWAP</b> column (top 100 by market cap): <i>On support</i> = price within 3% above an AVWAP line, <i>Near resistance</i> = within 3% below one, <i>Clear</i> = neither. Click a ticker to see the lines drawn on its chart. <b>Plan:</b> buy near the next open, stop 2×ATR below today’s close, target 3× the risk (or trail a stop 3×ATR below the highest close), exit after 40 days if neither is hit; quantity sized so a stop-out loses your risk per trade (capped at 25% of capital). <b>Pullback</b> = watch (small edge, broke even in 2025–26). <b>Breakout</b> = momentum info only (no edge vs random). <b>Candles</b>: ✓ means confirmed by the next day’s close; hover a candle for its backtested record. Bearish candles on stocks you hold are exit warnings, not short signals. End-of-day data; check the live chart before acting.</div>
     </div>
   </div>
 
@@ -800,7 +802,7 @@ td.num, th.num { text-align:right; white-space:nowrap; }
     <div id="tv-container" style="height:500px;border-radius:var(--r);overflow:hidden;background:var(--surface2);display:flex;align-items:center;justify-content:center;">
       <span style="color:var(--muted);font-size:12px;">Loading chart…</span>
     </div>
-    <div style="font-size:10px;color:var(--muted);margin-top:6px">BSE end-of-day chart — TradingView doesn’t allow NSE charts inside other websites. Use the button above for the live NSE chart and your own drawings.</div>
+    <div id="chart-note" style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.7"></div>
   </div>
 </div>
 
@@ -1552,16 +1554,99 @@ function openChart(ticker, name) {
       studies: ['RSI@tv-basicstudies','MACD@tv-basicstudies'],
     });
   }
-  if (window.TradingView) {
-    initWidget();
-  } else {
-    const script = document.createElement('script');
-    script.src = 'https://s3.tradingview.com/tv.js';
-    script.onload = initWidget;
-    document.head.appendChild(script);
+  const note = document.getElementById('chart-note');
+  const bseNote = 'BSE end-of-day chart — TradingView doesn’t allow NSE charts inside other websites. Use the button above for the live NSE chart and your own drawings.';
+  const embed = () => {
+    clearLW();
+    note.textContent = bseNote;
+    container.style.display = 'flex';
+    if (window.TradingView) initWidget();
+    else { const sc = document.createElement('script'); sc.src = 'https://s3.tradingview.com/tv.js'; sc.onload = initWidget; document.head.appendChild(sc); }
+  };
+  note.textContent = '';
+  const tk = livePrices[ticker] && livePrices[ticker].tech;
+  if (tk && tk.ha_av && tk.ha_av.length) {
+    drawAvwapChart(ticker, container, note).then(ok => { if (!ok) embed(); }).catch(() => embed());
+    return;
   }
+  embed();
+}
+let avwapCharts = null, lwChart = null, lwCleanup = null;
+async function loadAvwapCharts() {
+  if (avwapCharts) return avwapCharts;
+  try { const r = await fetch(rawUrl('avwap_charts.json'), { cache: 'no-store' }); avwapCharts = r.ok ? await r.json() : {}; }
+  catch (e) { avwapCharts = {}; }
+  return avwapCharts;
+}
+function loadLW() {
+  if (window.LightweightCharts) return Promise.resolve();
+  return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+}
+function clearLW() { if (lwCleanup) { lwCleanup(); lwCleanup = null; } if (lwChart) { lwChart.remove(); lwChart = null; } }
+// Daily candles (last 6 months) with the stock's Heikin Ashi AVWAP lines; 2+ support lines within 3% are shaded as a region
+async function drawAvwapChart(ticker, container, note) {
+  const [D] = await Promise.all([loadAvwapCharts(), loadLW()]);
+  const d = D[ticker];
+  if (!d || !d.t || !d.t.length || !window.LightweightCharts) return false;
+  clearLW();
+  container.innerHTML = '';
+  container.style.display = 'block';
+  container.style.position = 'relative';
+  const cmp = d.c[d.c.length - 1];
+  const txt = getComputedStyle(container).color || '#aaa';
+  const chart = LightweightCharts.createChart(container, {
+    height: 500, width: container.clientWidth,
+    layout: { background: { type: 'solid', color: 'transparent' }, textColor: txt, fontSize: 11 },
+    grid: { vertLines: { visible: false }, horzLines: { color: 'rgba(128,128,128,0.12)' } },
+    rightPriceScale: { borderVisible: false }, timeScale: { borderVisible: false }, crosshair: { mode: 0 }
+  });
+  lwChart = chart;
+  const cs = chart.addCandlestickSeries({ upColor: '#22c55e', downColor: '#f04e4e', borderVisible: false, wickUpColor: '#22c55e', wickDownColor: '#f04e4e' });
+  cs.setData(d.t.map((t, i) => ({ time: t, open: d.o[i], high: d.h[i], low: d.l[i], close: d.c[i] })));
+  const legend = [], sup = [];
+  d.lines.forEach(L => {
+    const last = L.v[L.v.length - 1];
+    if (last === null || last === undefined) return;
+    const below = last < cmp, dist = (cmp / last - 1) * 100;
+    const col = below ? '#22c55e' : '#f04e4e';
+    const ser = chart.addLineSeries({ color: col, lineWidth: 2, lineStyle: below ? 0 : 2, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false });
+    ser.setData(d.t.map((t, i) => L.v[i] === null || L.v[i] === undefined ? { time: t } : { time: t, value: L.v[i] }));
+    if (below && dist <= AV_BAND) sup.push(last);
+    legend.push({ last, dist, below, html: '<span style="color:' + col + '">' + (below ? '━' : '┅') + '</span> <b>' + inr(last) + '</b> ' + (below ? 'support' : 'resistance') + ' · ' + Math.abs(dist).toFixed(1) + '% ' + (below ? 'below' : 'above') + ' · anchored ' + fmtD(L.d) + ' (big ' + (L.g ? 'green' : 'red') + ' HA candle' + (L.v[0] === null ? '' : ', before this chart starts') + ')' });
+  });
+  chart.timeScale().fitContent();
+  let band = null;
+  if (sup.length >= 2) {
+    const top = Math.max(...sup), bot = Math.min(...sup);
+    band = document.createElement('div');
+    band.style.cssText = 'position:absolute;left:0;pointer-events:none;background:rgba(34,197,94,0.14);border-top:1px solid rgba(34,197,94,0.35);border-bottom:1px solid rgba(34,197,94,0.35);z-index:2';
+    container.appendChild(band);
+    const place = () => {
+      const y1 = cs.priceToCoordinate(top), y2 = cs.priceToCoordinate(bot);
+      if (y1 === null || y2 === null) { band.style.display = 'none'; return; }
+      band.style.display = 'block';
+      band.style.width = Math.max(0, container.clientWidth - chart.priceScale('right').width()) + 'px';
+      band.style.top = Math.min(y1, y2) + 'px';
+      band.style.height = Math.max(3, Math.abs(y2 - y1)) + 'px';
+    };
+    const onRange = () => requestAnimationFrame(place);
+    chart.timeScale().subscribeVisibleLogicalRangeChange(onRange);
+    const ro = new ResizeObserver(() => { chart.applyOptions({ width: container.clientWidth }); requestAnimationFrame(place); });
+    ro.observe(container);
+    setTimeout(place, 50);
+    lwCleanup = () => { ro.disconnect(); chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRange); };
+  } else {
+    const ro = new ResizeObserver(() => chart.applyOptions({ width: container.clientWidth }));
+    ro.observe(container);
+    lwCleanup = () => ro.disconnect();
+  }
+  legend.sort((a, b) => b.last - a.last);
+  note.innerHTML = '<b>AVWAP lines</b> (green solid = support below price, red dashed = resistance above' + (band ? ', shaded = support region of 2+ lines' : '') + '):<br>' +
+    legend.map(z => z.html).join('<br>') + '<br><span class="dim">NSE daily candles, last 6 months, end of day. Use “Open in TradingView” for the live chart.</span>';
+  return true;
 }
 function closeChart() {
+  clearLW();
   document.getElementById('chart-overlay').classList.remove('open');
   document.getElementById('tv-container').innerHTML = '';
 }
@@ -2061,6 +2146,7 @@ function techOf(t) {
   else if (x.hi20 && c > x.hi20 && v >= 1.5 && (!x.dma50 || c > x.dma50)) { k.setup = 'Breakout'; k.kind = 'info'; k.why = 'Closed above the ' + (x.hi55 && c > x.hi55 ? '55' : '20') + '-day high on ' + v + '× volume — momentum info, no buy edge in backtest'; k.strong = !!(x.hi55 && c > x.hi55); }
   else if ((rsi !== null && rsi > 75) || (k.d20 !== null && k.d20 > 12)) { k.setup = 'Extended'; k.kind = 'avoid'; k.why = 'RSI ' + rsi + ', ' + (k.d20 || 0).toFixed(1) + '% above the 20 DMA — don’t chase'; }
   // Candles: today's patterns and yesterday's patterns confirmed by today's close
+  const av = avwapState(x, c); k.av = av ? av.kind : null;
   k.cdl = (x.candles || []).map(n => ({ n, conf: false })).concat((x.candles_conf || []).map(n => ({ n, conf: true })));
   k.bullC = k.cdl.some(z => CANDLE[z.n] && CANDLE[z.n].bull);
   k.bearC = k.cdl.some(z => CANDLE[z.n] && !CANDLE[z.n].bull);
@@ -2092,23 +2178,24 @@ const CANDLE = {
   bear_engulf: { label: 'Bearish engulfing', bull: false, tip: 'Red body swallowed the previous green body after a rise' }
 };
 const AVWAP_L = { hi: '52-week high', lo: '52-week low', sh: 'last swing high', sl: 'last swing low' };
+const AV_BAND = 3;
+function avwapState(x, c) {
+  if (!x || !x.ha_av || !x.ha_av.length || !c) return null;
+  const L = x.ha_av.map(z => ({ ...z, d: (c / z.v - 1) * 100 }));
+  const sup = L.filter(z => z.d >= 0 && z.d <= AV_BAND).sort((a, b) => a.d - b.d);
+  const res = L.filter(z => z.d < 0 && z.d >= -AV_BAND).sort((a, b) => b.d - a.d);
+  const below = L.filter(z => z.d >= 0).sort((a, b) => a.d - b.d);
+  return { sup, res, below, kind: sup.length ? 'sup' : res.length ? 'res' : 'clear' };
+}
+const fmtD = d => { const t = new Date(d + 'T00:00:00'); return isNaN(t) ? d : t.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); };
 function avwapTxt(x, c) {
-  if (x && x.ha_av && x.ha_av.length) {
-    // Heikin Ashi lines (top 100 by market cap): nearest first, bold inside the alert band
-    return x.ha_av.map(z => ({ z, d: pd_(c, z.v) })).sort((a, b) => Math.abs(a.d) - Math.abs(b.d)).slice(0, 3).map(({ z, d }) => {
-      const near = Math.abs(d) <= 3;
-      return '<span class="' + (d >= 0 ? 'pos' : 'neg') + '"' + (near ? ' style="font-weight:600;text-decoration:underline dotted"' : '') +
-        ' title="AVWAP anchored at the big ' + (z.g ? 'green' : 'red') + ' Heikin Ashi candle of ' + z.d + ': ₹' + z.v + (near ? ' — within 3%' : '') + '">' + (z.g ? '▲' : '▼') + (d >= 0 ? '+' : '') + d.toFixed(1) + '</span>';
-    }).join(' / ') + (x.ha_region_n >= 2 ? ' <span class="dim" title="' + x.ha_region_n + ' lines within 2 ATR below price">region</span>' : '');
-  }
-  if (!x || x.avwap_hi === undefined) return '<span class="dim">—</span>';
-  return ['hi', 'lo', 'sh', 'sl'].map(a => {
-    const v = x['avwap_' + a], d = pd_(c, v);
-    if (d === null) return '<span class="dim">—</span>';
-    const near = Math.abs(d) <= 1.5;
-    return '<span class="' + (d >= 0 ? 'pos' : 'neg') + '"' + (near ? ' style="font-weight:600;text-decoration:underline dotted"' : '') +
-      ' title="AVWAP from the ' + AVWAP_L[a] + (x['avwap_' + a + '_d'] ? ' (' + x['avwap_' + a + '_d'] + ')' : '') + ': ₹' + v + (near ? ' — price is sitting on it' : '') + '">' + (d >= 0 ? '+' : '') + d.toFixed(1) + '</span>';
-  }).join(' / ');
+  const s = avwapState(x, c);
+  if (!s) return '<span class="dim" title="AVWAP lines are worked out for the top 100 stocks by market cap">—</span>';
+  const tip = L => L.map(z => '₹' + z.v + ' from ' + fmtD(z.d) + ' (' + (z.g ? 'big green' : 'big red') + ' Heikin Ashi candle)').join('&#10;');
+  const rng = L => L.length > 1 ? inr(Math.min(...L.map(z => z.v))) + '–' + inr(Math.max(...L.map(z => z.v))) : inr(L[0].v);
+  if (s.kind === 'sup') return '<span class="b b-buy" title="' + tip(s.sup) + '">On support</span> <span class="dim">' + (s.sup.length > 1 ? s.sup.length + ' lines at ' : '') + rng(s.sup) + ' · ' + s.sup[0].d.toFixed(1) + '% below</span>';
+  if (s.kind === 'res') return '<span class="b b-medium" title="' + tip(s.res) + '">Near resistance</span> <span class="dim">' + rng(s.res) + ' · ' + Math.abs(s.res[0].d).toFixed(1) + '% above</span>';
+  return '<span class="b b-neutral">Clear</span> <span class="dim">' + (s.below.length ? 'nearest support ' + inr(s.below[0].v) + ' · ' + s.below[0].d.toFixed(1) + '% below' : 'no AVWAP line below') + '</span>';
 }
 function setupBadge(k) {
   if (!k || !k.setup) return '<span class="dim">—</span>';
@@ -2162,7 +2249,7 @@ function renderTechnicals() {
   const sec = secEl.value, q = document.getElementById('tc-q').value.trim().toUpperCase();
   const pri = { 'MACD + AVWAP': -1, Oversold: 0, 'MACD turn': 0.5, Pullback: 1, Breakout: 2, Breakdown: 3, Extended: 4 };
   const rows = all.filter(({ st, k }) =>
-      (f === 'all' || (f === 'long' ? (k.setup === 'Oversold' || k.setup === 'MACD turn' || k.setup === 'MACD + AVWAP') : f === 'down' ? k.trend === 'down' : f === 'bullc' ? k.bullC : f === 'bearc' ? k.bearC : k.setup === f)) &&
+      (f === 'all' || (f === 'long' ? (k.setup === 'Oversold' || k.setup === 'MACD turn' || k.setup === 'MACD + AVWAP') : f === 'down' ? k.trend === 'down' : f === 'avsup' ? k.av === 'sup' : f === 'avres' ? k.av === 'res' : f === 'bullc' ? k.bullC : f === 'bearc' ? k.bearC : k.setup === f)) &&
       (scope === 'all' || held.has(st.ticker)) && (!sec || st.sector === sec) &&
       (!q || st.ticker.includes(q) || (st.name || '').toUpperCase().includes(q)))
     .sort((a, b) => (pri[a.k.setup] ?? 9) - (pri[b.k.setup] ?? 9) || (b.k.x.rs_3m ?? -999) - (a.k.x.rs_3m ?? -999));
@@ -2181,7 +2268,7 @@ function renderTechnicals() {
       '<td class="num">' + fPct(x.rs_3m) + '</td>' +
       '<td class="num mono' + (x.vol_ratio >= 1.5 ? ' pos' : '') + '">' + (x.vol_ratio ?? '—') + '</td>' +
       '<td class="num mono">' + (x.atr14 ? (x.atr14 / k.c * 100).toFixed(1) + '%' : '—') + '</td>' +
-      '<td class="num dmas">' + avwapTxt(x, k.c) + '</td>' +
+      '<td style="white-space:nowrap">' + avwapTxt(x, k.c) + '</td>' +
       '<td>' + setupBadge(k) + '</td>' +
       '<td>' + candleBadges(k) + '</td>' +
       '<td>' + (pl ? '<div class="plan"><b>' + inr(pl.stop) + '</b> · <b>' + inr(pl.target) + '</b> · <b>' + pl.qty.toLocaleString('en-IN') + '</b>' + (pl.capped ? ' <span class="dim">(25% cap)</span>' : '') + '<br>risk ' + inr(pl.qty * (k.c - pl.stop)) + ' · value ' + inrShort(pl.qty * k.c) + ' · max 40 days</div>' : '<span class="dim">' + (k.kind === 'avoid' || k.kind === 'wait' ? esc(k.why) : '—') + '</span>') + '</td></tr>';
