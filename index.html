@@ -800,6 +800,7 @@ td.num, th.num { text-align:right; white-space:nowrap; }
     <div id="tv-container" style="height:500px;border-radius:var(--r);overflow:hidden;background:var(--surface2);display:flex;align-items:center;justify-content:center;">
       <span style="color:var(--muted);font-size:12px;">Loading chart…</span>
     </div>
+    <div style="font-size:10px;color:var(--muted);margin-top:6px">BSE end-of-day chart — TradingView doesn’t allow NSE charts inside other websites. Use the button above for the live NSE chart and your own drawings.</div>
   </div>
 </div>
 
@@ -1536,7 +1537,8 @@ function openChart(ticker, name) {
     container.innerHTML = '';
     new TradingView.widget({
       container_id: 'tv-container',
-      symbol: 'NSE:' + ticker,
+      // TradingView doesn't allow NSE data in embedded charts, so the pop-up uses the BSE listing
+      symbol: 'BSE:' + ticker.replace(/[-&]/g, '_'),
       interval: 'D',
       timezone: 'Asia/Kolkata',
       theme: 'dark',
