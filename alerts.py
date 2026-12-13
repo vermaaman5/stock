@@ -23,6 +23,7 @@ import sys
 import urllib.parse
 import urllib.request
 from collections import Counter
+from datetime import datetime
 
 TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 CHAT = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
@@ -157,15 +158,14 @@ def inr(v):
     return "₹" + ",".join(parts + [tail]) if parts else "₹" + tail
 
 
-def avwap_lines(new):
-    """Stocks whose close came within the band of a Heikin Ashi AVWAP line today
-    (and weren't within it yesterday), plus ⭐ MACD turn + AVWAP region setups."""
+def avwap_summary(new):
+    """Top-100 stocks whose close moved within the band of a Heikin Ashi AVWAP line
+    today (not within it yesterday), split by whether the nearest line is support
+    (below price) or resistance (above), plus ⭐ MACD turn + AVWAP region setups."""
     av = new.get("avwap") or {}
     U, band = av.get("universe") or [], av.get("band_pct", 3.0)
-    if not U:
-        return []
     P = new.get("prices", {})
-    items = []
+    sup, res, stars = [], [], []
     for t in U:
         p = P.get(t) or {}
         x = p.get("tech") or {}
@@ -178,38 +178,20 @@ def avwap_lines(new):
             d = (c / z["v"] - 1) * 100
             if abs(d) <= band:
                 was = bool(z.get("pv") and pc and abs((pc / z["pv"] - 1) * 100) <= band)
-                hits.append((z, d, not was))
-        star = bool(x.get("macd_avwap"))
-        if not star and not any(fresh for _, _, fresh in hits):
-            continue
-        sup = sorted([(z, d) for z, d, _ in hits if d >= 0], key=lambda h: h[1])
-        res = sorted([(z, d) for z, d, _ in hits if d < 0], key=lambda h: -h[1])
-
-        def span(L):
-            vs = [z["v"] for z, _ in L]
-            if len(vs) == 1:
-                return inr(vs[0])
-            lo, hi = inr(min(vs)), inr(max(vs))
-            return (lo if lo == hi else f"{lo}–{hi}") + f" ({len(vs)} lines)"
-        parts = []
-        if sup:
-            parts.append(f"on support {span(sup)}, {sup[0][1]:.1f}% below")
-        if res:
-            parts.append(f"resistance {span(res)}, {abs(res[0][1]):.1f}% above")
-        txt = f"• <b>{esc(t)}</b>{' (held)' if t in HELD else ''} {inr(c)} — " + "; ".join(parts)
-        if star:
+                hits.append((abs(d), d, not was))
+        if x.get("macd_avwap"):
             atr = x.get("atr14") or 0
             low = x.get("ha_region_low")
             stop = min(max(low - 0.5 * atr, c - 4 * atr), c - 0.5 * atr) if low and atr else c - 2 * atr
-            txt = txt.replace("• ", "• ⭐ ", 1) + f"\n   MACD turn + AVWAP region · stop {inr(stop)} (below region) · target {inr(c + 3 * (c - stop))} (3R, max 40d)"
-        items.append(((0 if star else 1), -len(hits), min([abs(d) for _, d, _ in hits] or [9]), txt))
-    items.sort()
-    out = [f"\n<b>📐 AVWAP — within {band:g}% of a line · top {len(U)} by {esc(av.get('basis', 'market cap'))} ({len(items)})</b>"]
-    out += [i[3] for i in items[:15]] or [f"• No stock came within {band:g}% of a line today."]
-    if len(items) > 15:
-        out.append(f"• …and {len(items) - 15} more on the dashboard")
-    out.append("⭐ = MACD + AVWAP, the backtested setup (also valid in a red market). Lines and anchors: click the stock on the dashboard.")
-    return out
+            stars.append((t, c, stop, c + 3 * (c - stop)))
+        if any(fresh for _, _, fresh in hits):
+            near = min(hits)
+            (sup if near[1] >= 0 else res).append((near[0], t))
+    return {"sup": [t for _, t in sorted(sup)], "res": [t for _, t in sorted(res)], "stars": stars}
+
+
+def names(ts, n=15):
+    return ", ".join(esc(t) for t in ts[:n]) + (f" +{len(ts) - n} more" if len(ts) > n else "")
 
 
 def prices_alert():
@@ -223,20 +205,62 @@ def prices_alert():
         print(f"No new close since last run ({nd}) — no alert.")
         return
     P, O = new.get("prices", {}), old.get("prices", {})
-    lines = [f"<b>📊 Market close {esc(nd or new.get('updated_at_readable', ''))}</b>"]
-
+    try:
+        day = datetime.strptime(nd, "%Y-%m-%d").strftime("%d %b") if nd else new.get("updated_at_readable", "")
+    except ValueError:
+        day = nd
     n = (new.get("index") or {}).get("NIFTY")
     red = False
+    head = f"<b>📊 {esc(day)}</b>"
     if n and n.get("dma50") and n.get("dma200"):
         a50, a200 = n["cmp"] > n["dma50"], n["cmp"] > n["dma200"]
         red = not a50 and not a200
-        mood = "🟢 Risk-on" if a50 and a200 else "🔴 Risk-off — no buy signals" if red else "🟡 Mixed — be selective"
-        lines.append(f"Nifty {n['cmp']:,.0f} ({n.get('change_pct', 0):+.2f}%) · {mood}")
+        mood = "🟢" if a50 and a200 else "🔴 no new buys" if red else "🟡 mixed"
+        head += f" · Nifty {n['cmp']:,.0f} ({n.get('change_pct', 0):+.1f}%) · {mood}"
+    lines = [head]
 
-    # Holdings (shown after buy setups and AVWAP)
-    hold_out = []
+    # Buy setups: ⭐ MACD + AVWAP (any market), then new Oversold / MACD turn (not in a red market)
+    av = avwap_summary(new)
+    buys = []
+    for t, p in P.items():
+        k = tech(p)
+        if not k:
+            continue
+        k0 = tech(O.get(t))
+        if k["setup"] in ("Oversold", "MACD turn") and not (k0 and k0["setup"] == k["setup"]):
+            buys.append((k["rs"] if k["rs"] is not None else -99, t, k))
+    buys.sort(reverse=True)
+    star_t = {s[0] for s in av["stars"]}
+    bl = [f"🎯 ⭐ <b>{esc(t)}</b> {inr(c)} · SL {inr(st)} · T {inr(tg)}" for t, c, st, tg in av["stars"]]
+    if not red:
+        for _, t, k in buys[:8]:
+            if t in star_t:
+                continue
+            st, tg = k["plan"]
+            tag = "MACD" if k["setup"] == "MACD turn" else "oversold"
+            bl.append(f"🎯 <b>{esc(t)}</b> ({tag}) {inr(k['c'])} · SL {inr(st)} · T {inr(tg)}")
+    lines += bl or ["🎯 No buy setups" + (" (market red)" if red and buys else "")]
+
+    # AVWAP: names only — details are on the dashboard
+    if av["sup"]:
+        lines.append(f"📐 On AVWAP support: {names(av['sup'])}")
+    if av["res"]:
+        lines.append(f"📐 Near AVWAP resistance: {names(av['res'])}")
+
+    # Holdings: one value line, then only what needs attention
     if HELD:
-        hl = []
+        if PORTFOLIO:
+            inv = val = dchg = 0.0
+            for h in PORTFOLIO:
+                p = P.get(h["ticker"])
+                if not p:
+                    continue
+                inv += h["qty"] * h["avg"]
+                val += h["qty"] * p["cmp"]
+                dchg += h["qty"] * (p["cmp"] - (p.get("prev_close") or p["cmp"]))
+            if inv:
+                lines.append(f"💼 {inr(val)} · today {'+' if dchg >= 0 else '−'}{inr(abs(dchg))} ({dchg / (val - dchg) * 100:+.1f}%) "
+                             f"· P&L {(val / inv - 1) * 100:+.1f}%")
         for t in sorted(HELD):
             p, k = P.get(t), tech(P.get(t))
             if not p:
@@ -245,86 +269,38 @@ def prices_alert():
             s = stocks.get(t, {})
             why = []
             if k and k["setup"] == "Breakdown":
-                why.append(f"broke 20-day low on {k['vr']}× volume")
+                why.append("broke 20-day low")
             if k and k["d200"] is not None and k["d200"] < 0 and (not k0 or (k0["d200"] or 0) >= 0):
-                why.append("fell below 200 DMA")
+                why.append("below 200 DMA")
             if s.get("sl") and p["cmp"] <= s["sl"] < (O.get(t, {}).get("cmp") or 1e12):
-                why.append(f"hit your SL {inr(s['sl'])}")
+                why.append(f"hit SL {inr(s['sl'])}")
             if s.get("target") and p["cmp"] >= s["target"] > (O.get(t, {}).get("cmp") or 0):
                 why.append(f"hit target {inr(s['target'])}")
             if p.get("change_pct", 0) <= -5:
-                why.append(f"down {p['change_pct']:.1f}% today")
+                why.append(f"{p['change_pct']:.1f}% today")
             if k and k["bear"]:
-                why.append(", ".join(k["bear"]) + " — tighten stop / book part")
+                why.append(", ".join(k["bear"]).lower() + " — tighten stop")
             if why:
-                hl.append(f"• <b>{esc(t)}</b> {inr(p['cmp'])}: " + "; ".join(why))
-        hold_out = ["\n<b>💼 Your holdings</b>"]
-        if PORTFOLIO:
-            inv = val = day = 0.0
-            for h in PORTFOLIO:
-                p = P.get(h["ticker"])
-                if not p:
-                    continue
-                inv += h["qty"] * h["avg"]
-                val += h["qty"] * p["cmp"]
-                day += h["qty"] * (p["cmp"] - (p.get("prev_close") or p["cmp"]))
-            if inv:
-                hold_out.append(f"Value {inr(val)} · today {'+' if day >= 0 else '−'}{inr(abs(day))} "
-                             f"({day / (val - day) * 100:+.2f}%) · total P&L {'+' if val >= inv else '−'}{inr(abs(val - inv))} "
-                             f"({(val / inv - 1) * 100:+.1f}%)")
-        hold_out += hl or ["• Nothing new. No breakdowns, SL hits or 200 DMA breaks."]
+                lines.append(f"⚠️ <b>{esc(t)}</b> {inr(p['cmp'])}: " + "; ".join(why))
 
-    # Buy setups: Oversold only (the one rule that passed the out-of-sample test), market not red
-    buys, watch, bullc = [], [], []
-    for t, p in P.items():
-        k = tech(p)
-        if not k:
-            continue
-        k0 = tech(O.get(t))
-        if k["setup"] in ("Oversold", "MACD turn") and not (k0 and k0["setup"] == k["setup"]):
-            buys.append((k["rs"] if k["rs"] is not None else -99, t, k))
-        elif k["setup"] == "Pullback" and not (k0 and k0["setup"] == "Pullback") and (k["rs"] or -1) > 0:
-            watch.append((k["rs"], t))
-        if k["bull"] and (k["d200"] or -1) > 0:
-            bullc.append((k["rs"] if k["rs"] is not None else -99, t, k))
-    buys.sort(reverse=True)
-    watch.sort(reverse=True)
-    bullc.sort(reverse=True)
-    lines.append(f"\n<b>🎯 Buy setups — Oversold / MACD turn ({len(buys)})</b>")
-    if red:
-        lines.append("• Market is red — skip new buys (every setup lost money in red markets in the backtest).")
-    elif not buys:
-        lines.append("• None today.")
-    for _, t, k in ([] if red else buys[:10]):
-        st, tg = k["plan"]
-        held = " (held)" if t in HELD else ""
-        candle = f" · {', '.join(k['bull'])}" if k["bull"] else ""
-        lines.append(f"• <b>{esc(t)}</b>{held} {k['setup']} · {inr(k['c'])} · RSI {k['rsi']:.0f} · stop {inr(st)} · "
-                     f"target {inr(tg)} (3R, max 40d){candle}")
-    # (pullback and bullish-candle lists dropped: no edge in the backtest; they stay on the dashboard)
-    lines += avwap_lines(new)
-    lines += hold_out
-
-    # New breakdowns in coverage (excluding holdings, already above)
+    # New breakdowns and SL/target hits in the rest of your list
     bd = [t for t, p in P.items() if t not in HELD and (tech(p) or {}).get("setup") == "Breakdown"
           and (tech(O.get(t)) or {}).get("setup") != "Breakdown"]
     if bd:
-        lines.append(f"\n<b>⚠️ Breakdowns</b>: " + ", ".join(esc(t) for t in sorted(bd)[:15]))
-
-    # Coverage SL / target crossings today
+        lines.append(f"📉 Breakdowns: {names(sorted(bd), 10)}")
     hits = []
     for t, s in stocks.items():
         p, o = P.get(t), O.get(t)
         if not p or not o or t in HELD:
             continue
         if s.get("sl") and p["cmp"] <= s["sl"] < o["cmp"]:
-            hits.append(f"{esc(t)} hit SL {inr(s['sl'])}")
+            hits.append(f"{esc(t)} SL {inr(s['sl'])}")
         if s.get("target") and p["cmp"] >= s["target"] > o["cmp"]:
-            hits.append(f"{esc(t)} hit target {inr(s['target'])}")
+            hits.append(f"{esc(t)} target {inr(s['target'])}")
     if hits:
-        lines.append("\n<b>🎯 Coverage levels</b>\n• " + "\n• ".join(hits))
+        lines.append("🔔 Levels hit: " + ", ".join(hits))
 
-    lines.append(f"\n<a href=\"{DASH}\">Open dashboard</a>")
+    lines.append(f"<a href=\"{DASH}\">Dashboard</a>")
     send("\n".join(lines))
 
 
