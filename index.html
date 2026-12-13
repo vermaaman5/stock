@@ -494,7 +494,7 @@ td.num, th.num { text-align:right; white-space:nowrap; }
             <input class="si" type="text" id="tc-q" placeholder="Search…" oninput="renderTechnicals()">
           </div>
           <select id="tc-setup" onchange="renderTechnicals()">
-            <option value="long">Buy setups (Oversold)</option>
+            <option value="long">Buy setups (Oversold, MACD turn)</option>
             <option value="Pullback">Watch: pullbacks</option>
             <option value="bullc">Bullish candles</option>
             <option value="bearc">Bearish candles</option>
@@ -516,12 +516,13 @@ td.num, th.num { text-align:right; white-space:nowrap; }
           <thead><tr>
             <th>Ticker</th><th class="num">CMP ₹</th><th class="num">Today</th><th>60 days</th><th>Trend</th>
             <th class="num">vs 20 / 50 / 200 DMA</th><th class="num">RSI</th><th class="num">RS 3M</th><th class="num">Vol ×</th><th class="num">ATR</th>
+            <th class="num" title="Price vs anchored VWAPs: from the 52-week high, 52-week low, last swing high, last swing low. Context only — AVWAP setups showed no reliable edge in the backtest.">vs AVWAP · 52wH / 52wL / swH / swL</th>
             <th>Setup</th><th>Candle</th><th>Plan: stop · 3R target · qty</th>
           </tr></thead>
           <tbody id="tc-body"></tbody>
         </table>
       </div>
-      <div class="pf-note"><b>Buy setup:</b> Oversold — above the 200 DMA with RSI under 35, and only when the market bar isn’t red. It was the only rule that beat random entries in both 2022–24 and 2025–26. <b>Plan:</b> buy near the next open, stop 2×ATR below today’s close, target 3× the risk (or trail a stop 3×ATR below the highest close), exit after 40 days if neither is hit; quantity sized so a stop-out loses your risk per trade (capped at 25% of capital). <b>Pullback</b> = watch (small edge, broke even in 2025–26). <b>Breakout</b> = momentum info only (no edge vs random). <b>Candles</b>: ✓ means confirmed by the next day’s close; hover a candle for its backtested record. Bearish candles on stocks you hold are exit warnings, not short signals. End-of-day data; check the live chart before acting.</div>
+      <div class="pf-note"><b>Buy setups</b> (only when the market bar isn’t red): <b>Oversold</b> — above the 200 DMA with RSI under 35. <b>MACD turn</b> — MACD crosses above its signal line while still below zero, price above the 200 DMA, stock beating Nifty over 3 months. These two beat random entries in both 2020–24 and 2025–26. <b>AVWAP</b> column: % above (+) or below (−) the anchored VWAPs; bold = price within 1.5% of one. Context only — AVWAP entries didn’t beat random in the backtest. <b>Plan:</b> buy near the next open, stop 2×ATR below today’s close, target 3× the risk (or trail a stop 3×ATR below the highest close), exit after 40 days if neither is hit; quantity sized so a stop-out loses your risk per trade (capped at 25% of capital). <b>Pullback</b> = watch (small edge, broke even in 2025–26). <b>Breakout</b> = momentum info only (no edge vs random). <b>Candles</b>: ✓ means confirmed by the next day’s close; hover a candle for its backtested record. Bearish candles on stocks you hold are exit warnings, not short signals. End-of-day data; check the live chart before acting.</div>
     </div>
   </div>
 
@@ -767,6 +768,9 @@ td.num, th.num { text-align:right; white-space:nowrap; }
       <div class="frow full"><label>Personal Access Token (repo scope)</label>
         <input type="password" id="cfg-token" placeholder="ghp_xxxxxxxxxxxx" style="font-family:monospace">
       </div>
+    </div>
+    <div class="frow full" style="margin-top:12px"><label>Your TradingView chart layout (paste its URL, e.g. tradingview.com/chart/AbCd1234/)</label>
+      <input type="text" id="cfg-tv" placeholder="https://www.tradingview.com/chart/AbCd1234/">
     </div>
     <div class="frow full" style="margin-top:12px"><label>Portfolio passphrase (encrypts your holdings when you Sync)</label>
       <input type="password" id="cfg-pfpass" placeholder="at least 12 characters, e.g. four random words" autocomplete="new-password">
@@ -1494,6 +1498,7 @@ function openSettings() {
   document.getElementById('cfg-repo').value = cfg.repo || 'stock';
   document.getElementById('cfg-token').value = cfg.token || '';
   document.getElementById('cfg-pfpass').value = cfg.pfPass || '';
+  document.getElementById('cfg-tv').value = cfg.tvLayout ? 'https://www.tradingview.com/chart/' + cfg.tvLayout + '/' : '';
   document.getElementById('cfg-msg').textContent = '';
   document.getElementById('settings-overlay').classList.add('open');
 }
@@ -1502,6 +1507,9 @@ function saveSettings() {
   cfg.user  = document.getElementById('cfg-user').value.trim();
   cfg.repo  = document.getElementById('cfg-repo').value.trim() || 'stock';
   cfg.token = document.getElementById('cfg-token').value.trim();
+  const tv = document.getElementById('cfg-tv').value.trim(), tvm = tv.match(/chart\/([A-Za-z0-9]+)/) || tv.match(/^([A-Za-z0-9]{6,})$/);
+  if (tv && !tvm) { document.getElementById('cfg-msg').textContent = 'TradingView layout: paste the chart URL, like https://www.tradingview.com/chart/AbCd1234/'; return; }
+  cfg.tvLayout = tvm ? tvm[1] : '';
   const pp = document.getElementById('cfg-pfpass').value;
   if (pp && pp.length < 12) { document.getElementById('cfg-msg').textContent = 'Passphrase must be at least 12 characters — your repo is public, so a short one could be guessed.'; return; }
   if (pp !== (cfg.pfPass || '')) { cfg.pfPass = pp; if (pp) touchPf(); }
@@ -1517,7 +1525,10 @@ function saveSettings() {
 function openChart(ticker, name) {
   document.getElementById('chart-tk').textContent = ticker;
   document.getElementById('chart-nm').textContent = name;
-  document.getElementById('chart-link').href = 'https://www.tradingview.com/chart/?symbol=NSE:' + ticker;
+  const lk = document.getElementById('chart-link');
+  lk.href = 'https://www.tradingview.com/chart/' + (cfg.tvLayout ? cfg.tvLayout + '/' : '') + '?symbol=NSE:' + encodeURIComponent(ticker);
+  lk.textContent = cfg.tvLayout ? 'Open in my TradingView layout ↗' : 'Open in TradingView ↗';
+  lk.title = cfg.tvLayout ? 'Opens your saved layout with your own drawings and AVWAPs (sign in to TradingView in this browser)' : 'Add your layout URL in Settings to open it with your own drawings';
   document.getElementById('chart-overlay').classList.add('open');
   const container = document.getElementById('tv-container');
   container.innerHTML = '<span style="color:var(--muted);font-size:12px;">Loading chart…</span>';
@@ -2029,11 +2040,15 @@ function techOf(t) {
   k.trend = x.dma50 && x.dma200 ? (c > x.dma50 && x.dma50 > x.dma200 ? 'up' : c < x.dma50 && x.dma50 < x.dma200 ? 'down' : 'side') : x.dma50 ? (c > x.dma50 ? 'side' : 'down') : null;
   const v = x.vol_ratio || 0, rsi = x.rsi14;
   const red = currentRegime() === 'risk_off';
-  // Only Oversold passed the out-of-sample variant test, so it is the only buy setup.
+  // Oversold and MACD turn passed the out-of-sample variant test, so they are the buy setups.
   if (x.lo20 && c < x.lo20 && v >= 1.5) { k.setup = 'Breakdown'; k.kind = 'avoid'; k.why = 'Closed below the 20-day low (₹' + x.lo20 + ') on ' + v + '× volume'; }
   else if (x.dma200 && c > x.dma200 && rsi !== null && rsi < 35) {
     k.setup = 'Oversold'; k.kind = red ? 'wait' : 'long';
     k.why = 'Above the 200 DMA with RSI ' + rsi + (red ? ' — but the market is red, so wait' : ' — the one setup that passed the backtest');
+  }
+  else if (x.macd_turn && x.dma200 && c > x.dma200 && x.rs_3m !== null && x.rs_3m !== undefined && x.rs_3m > 0) {
+    k.setup = 'MACD turn'; k.kind = red ? 'wait' : 'long';
+    k.why = 'MACD crossed up below zero, above the 200 DMA, beating Nifty by ' + x.rs_3m + '% over 3M' + (red ? ' — but the market is red, so wait' : ' — passed the backtest in both periods');
   }
   else if (k.trend === 'up' && rsi !== null && rsi >= 38 && rsi <= 55 && ((k.d20 !== null && Math.abs(k.d20) <= 2.5) || (k.d50 !== null && Math.abs(k.d50) <= 2.5))) { k.setup = 'Pullback'; k.kind = 'watch'; k.why = 'Uptrend, resting near the ' + (Math.abs(k.d20) <= 2.5 ? '20' : '50') + ' DMA, RSI ' + rsi + ' — watch only (thin edge in backtest)'; }
   else if (x.hi20 && c > x.hi20 && v >= 1.5 && (!x.dma50 || c > x.dma50)) { k.setup = 'Breakout'; k.kind = 'info'; k.why = 'Closed above the ' + (x.hi55 && c > x.hi55 ? '55' : '20') + '-day high on ' + v + '× volume — momentum info, no buy edge in backtest'; k.strong = !!(x.hi55 && c > x.hi55); }
@@ -2059,8 +2074,8 @@ function techSpark(arr, trend) {
   return '<svg class="spark" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '"><polyline fill="none" stroke="' + col + '" stroke-width="1.3" points="' + pts + '"/></svg>';
 }
 const TREND_B = { up: '<span class="b b-bullish">Uptrend</span>', down: '<span class="b b-bearish">Downtrend</span>', side: '<span class="b b-neutral">Sideways</span>' };
-const SETUP_B = { Oversold: 'b-buy', Pullback: 'b-neutral', Breakout: 'b-low', Breakdown: 'b-high', Extended: 'b-medium' };
-const SETUP_L = { Oversold: 'Oversold · buy', Pullback: 'Pullback · watch', Breakout: 'Breakout · info', Breakdown: 'Breakdown', Extended: 'Extended' };
+const SETUP_B = { Oversold: 'b-buy', 'MACD turn': 'b-buy', Pullback: 'b-neutral', Breakout: 'b-low', Breakdown: 'b-high', Extended: 'b-medium' };
+const SETUP_L = { Oversold: 'Oversold · buy', 'MACD turn': 'MACD turn · buy', Pullback: 'Pullback · watch', Breakout: 'Breakout · info', Breakdown: 'Breakdown', Extended: 'Extended' };
 const CANDLE = {
   hammer: { label: 'Hammer', bull: true, tip: 'Long lower shadow after a fall: buyers pushed back from the lows' },
   bull_engulf: { label: 'Bullish engulfing', bull: true, tip: 'Green body swallowed the previous red body after a fall' },
@@ -2068,10 +2083,21 @@ const CANDLE = {
   shooting_star: { label: 'Shooting star', bull: false, tip: 'Long upper shadow after a rise: buyers were rejected at the highs' },
   bear_engulf: { label: 'Bearish engulfing', bull: false, tip: 'Red body swallowed the previous green body after a rise' }
 };
+const AVWAP_L = { hi: '52-week high', lo: '52-week low', sh: 'last swing high', sl: 'last swing low' };
+function avwapTxt(x, c) {
+  if (!x || x.avwap_hi === undefined) return '<span class="dim">—</span>';
+  return ['hi', 'lo', 'sh', 'sl'].map(a => {
+    const v = x['avwap_' + a], d = pd_(c, v);
+    if (d === null) return '<span class="dim">—</span>';
+    const near = Math.abs(d) <= 1.5;
+    return '<span class="' + (d >= 0 ? 'pos' : 'neg') + '"' + (near ? ' style="font-weight:600;text-decoration:underline dotted"' : '') +
+      ' title="AVWAP from the ' + AVWAP_L[a] + (x['avwap_' + a + '_d'] ? ' (' + x['avwap_' + a + '_d'] + ')' : '') + ': ₹' + v + (near ? ' — price is sitting on it' : '') + '">' + (d >= 0 ? '+' : '') + d.toFixed(1) + '</span>';
+  }).join(' / ');
+}
 function setupBadge(k) {
   if (!k || !k.setup) return '<span class="dim">—</span>';
-  const wait = k.setup === 'Oversold' && k.kind === 'wait';
-  return '<span class="b ' + (wait ? 'b-medium' : SETUP_B[k.setup]) + '" title="' + esc(k.why) + '">' + (wait ? 'Oversold · wait (red market)' : SETUP_L[k.setup]) + (k.strong ? ' 55d' : '') + '</span>';
+  const wait = k.kind === 'wait';
+  return '<span class="b ' + (wait ? 'b-medium' : SETUP_B[k.setup]) + '" title="' + esc(k.why) + '">' + (wait ? k.setup + ' · wait (red market)' : SETUP_L[k.setup]) + (k.strong ? ' 55d' : '') + '</span>';
 }
 function candleBadges(k) {
   if (!k || !k.cdl || !k.cdl.length) return '<span class="dim">—</span>';
@@ -2114,19 +2140,19 @@ function renderTechnicals() {
   document.getElementById('tc-sub').textContent = all.length ? all.length + ' stocks with daily data · ' + (priceUpdatedAt || '') : 'Indicators arrive with the next price update (replace update_prices.py first)';
   document.getElementById('tc-metrics').innerHTML =
     mc('Uptrend', cnt(x => x.k.trend === 'up'), 'g', 'price > 50 > 200 DMA') + mc('Downtrend', cnt(x => x.k.trend === 'down'), 'r', 'price < 50 < 200 DMA') +
-    mc('Buy setups', cnt(x => x.k.kind === 'long'), 'g', currentRegime() === 'risk_off' ? 'none: market red' : 'oversold, market ok') + mc('Pullbacks', cnt(x => x.k.setup === 'Pullback'), '', 'watch') +
+    mc('Buy setups', cnt(x => x.k.kind === 'long'), 'g', currentRegime() === 'risk_off' ? 'none: market red' : 'oversold / MACD turn, market ok') + mc('Pullbacks', cnt(x => x.k.setup === 'Pullback'), '', 'watch') +
     mc('Bullish candles', cnt(x => x.k.bullC), 'g', 'hammer / engulfing') + mc('Bearish candles', cnt(x => x.k.bearC), 'r', 'star / hanging / engulfing');
   const f = document.getElementById('tc-setup').value, scope = document.getElementById('tc-scope').value;
   const sec = secEl.value, q = document.getElementById('tc-q').value.trim().toUpperCase();
-  const pri = { Oversold: 0, Pullback: 1, Breakout: 2, Breakdown: 3, Extended: 4 };
+  const pri = { Oversold: 0, 'MACD turn': 0.5, Pullback: 1, Breakout: 2, Breakdown: 3, Extended: 4 };
   const rows = all.filter(({ st, k }) =>
-      (f === 'all' || (f === 'long' ? k.setup === 'Oversold' : f === 'down' ? k.trend === 'down' : f === 'bullc' ? k.bullC : f === 'bearc' ? k.bearC : k.setup === f)) &&
+      (f === 'all' || (f === 'long' ? (k.setup === 'Oversold' || k.setup === 'MACD turn') : f === 'down' ? k.trend === 'down' : f === 'bullc' ? k.bullC : f === 'bearc' ? k.bearC : k.setup === f)) &&
       (scope === 'all' || held.has(st.ticker)) && (!sec || st.sector === sec) &&
       (!q || st.ticker.includes(q) || (st.name || '').toUpperCase().includes(q)))
     .sort((a, b) => (pri[a.k.setup] ?? 9) - (pri[b.k.setup] ?? 9) || (b.k.x.rs_3m ?? -999) - (a.k.x.rs_3m ?? -999));
   const body = document.getElementById('tc-body');
   if (!rows.length) {
-    body.innerHTML = '<tr><td colspan="13"><div class="empty">' + (!all.length ? 'No indicator data yet. Replace update_prices.py on GitHub, then run "Update stock prices" in Actions.' : 'No stocks match. Try "All stocks".') + '</div></td></tr>';
+    body.innerHTML = '<tr><td colspan="14"><div class="empty">' + (!all.length ? 'No indicator data yet. Replace update_prices.py on GitHub, then run "Update stock prices" in Actions.' : 'No stocks match. Try "All stocks".') + '</div></td></tr>';
     return;
   }
   body.innerHTML = rows.map(({ st, k }) => {
@@ -2139,6 +2165,7 @@ function renderTechnicals() {
       '<td class="num">' + fPct(x.rs_3m) + '</td>' +
       '<td class="num mono' + (x.vol_ratio >= 1.5 ? ' pos' : '') + '">' + (x.vol_ratio ?? '—') + '</td>' +
       '<td class="num mono">' + (x.atr14 ? (x.atr14 / k.c * 100).toFixed(1) + '%' : '—') + '</td>' +
+      '<td class="num dmas">' + avwapTxt(x, k.c) + '</td>' +
       '<td>' + setupBadge(k) + '</td>' +
       '<td>' + candleBadges(k) + '</td>' +
       '<td>' + (pl ? '<div class="plan"><b>' + inr(pl.stop) + '</b> · <b>' + inr(pl.target) + '</b> · <b>' + pl.qty.toLocaleString('en-IN') + '</b>' + (pl.capped ? ' <span class="dim">(25% cap)</span>' : '') + '<br>risk ' + inr(pl.qty * (k.c - pl.stop)) + ' · value ' + inrShort(pl.qty * k.c) + ' · max 40 days</div>' : '<span class="dim">' + (k.kind === 'avoid' || k.kind === 'wait' ? esc(k.why) : '—') + '</span>') + '</td></tr>';
@@ -2308,7 +2335,7 @@ function renderBacktest() {
   const baseT = backtest.baseline_tradable || backtest.baseline || {}, baseR = backtest.baseline_recent || {};
   const rf = v => v === null || v === undefined ? '—' : (v >= 0 ? '+' : '') + v.toFixed(2) + 'R';
   const names = Object.keys(backtest.setups || {});
-  const role = { Oversold: 'buy', Pullback: 'watch', Breakout: 'info', Hammer: 'candle', 'Hammer ✓': 'candle', 'Bullish engulfing': 'candle' };
+  const role = { Oversold: 'buy', 'MACD turn': 'buy', Pullback: 'watch', Breakout: 'info', Hammer: 'candle', 'Hammer ✓': 'candle', 'Bullish engulfing': 'candle' };
   const cards = names.map(name => {
     const S = backtest.setups[name], a = S.tradable || S.all, r = S.recent || {};
     if (!a || !a.trades) return '<div class="bt-card"><div class="bt-name">' + esc(name) + '</div><div class="dim">No trades</div></div>';

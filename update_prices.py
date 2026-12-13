@@ -9,6 +9,7 @@ import json
 import math
 import yfinance as yf
 import candles
+import indicators
 from datetime import datetime, timezone, timedelta
 
 def load_tickers_from_json():
@@ -98,7 +99,27 @@ def technicals(df):
         "ret_1m": _ret(c, 21), "ret_3m": _ret(c, 63), "ret_6m": _ret(c, 126),
         "spark": [_r(x) for x in c.tail(60)],
         **_candles(df),
+        **_extra(df),
     }
+
+
+def _extra(df):
+    """MACD turn signal and anchored-VWAP levels (see indicators.py)."""
+    try:
+        x = indicators.add(df)
+        last, prev = x.iloc[-1], x.iloc[-2]
+        turn = bool(last["macd"] > last["macd_sig"] and prev["macd"] <= prev["macd_sig"] and last["macd"] < 0)
+        return {
+            "macd": _r(last["macd"]), "macd_sig": _r(last["macd_sig"]), "macd_turn": turn,
+            "avwap_hi": _r(last["avwap_hi"]), "avwap_lo": _r(last["avwap_lo"]),
+            "avwap_sh": _r(last["avwap_sh"]), "avwap_sl": _r(last["avwap_sl"]),
+            "avwap_hi_d": str(df.index[-1 - int(last["avwap_hi_age"])].date()) if last["avwap_hi_age"] == last["avwap_hi_age"] else None,
+            "avwap_lo_d": str(df.index[-1 - int(last["avwap_lo_age"])].date()) if last["avwap_lo_age"] == last["avwap_lo_age"] else None,
+            "avwap_sh_d": str(df.index[-1 - int(last["avwap_sh_age"])].date()) if last["avwap_sh_age"] == last["avwap_sh_age"] else None,
+            "avwap_sl_d": str(df.index[-1 - int(last["avwap_sl_age"])].date()) if last["avwap_sl_age"] == last["avwap_sl_age"] else None,
+        }
+    except Exception:  # noqa: BLE001
+        return {}
 
 
 def _candles(df):

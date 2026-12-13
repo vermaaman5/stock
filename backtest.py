@@ -5,6 +5,8 @@ Buy setups (same rules as the Technicals page):
   Oversold        above 200 DMA, RSI < 35                       ← the one that passed the variant test
   Pullback        uptrend, near 20/50 DMA, RSI 38–55             (watch)
   Breakout        close > 20-day high on 1.5× volume             (info)
+  MACD turn       MACD crosses above signal below zero, above 200 DMA, stock beating Nifty over 3M
+                  ← passed the variant test in both periods (Dec 2026)
   Hammer, Hammer ✓ (confirmed next day), Bullish engulfing       (candles, see candles.py)
 
 Exit for every setup (the variant test's winner):
@@ -26,13 +28,14 @@ import pandas as pd
 import yfinance as yf
 
 import candles
+import indicators as ind
 
 YEARS = 5
 TARGET_R, MAX_HOLD = 3, 40
 COST = 0.0025
 BASELINE_EVERY = 10
 SPLIT = pd.Timestamp("2025-01-01")
-SETUPS = ["Oversold", "Pullback", "Breakout", "Hammer", "Hammer ✓", "Bullish engulfing"]
+SETUPS = ["Oversold", "MACD turn", "Pullback", "Breakout", "Hammer", "Hammer ✓", "Bullish engulfing"]
 BEARS = {"hanging_man": "Hanging man", "shooting_star": "Shooting star", "bear_engulf": "Bearish engulfing"}
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -57,15 +60,20 @@ def indicators(df):
     out["atr"] = tr.ewm(alpha=1 / 14, adjust=False).mean()
     out["hi20"] = h.shift(1).rolling(20).max()
     out["vr"] = v / v.shift(1).rolling(20).mean().replace(0, np.nan)
+    out["ret63"] = c / c.shift(63) - 1
+    ind.add(df, out)
     return out
 
 
-def signals(x, p):
+def signals(x, p, n_ret63):
     c = x["c"]
+    m, ms = x["macd"], x["macd_sig"]
+    rs_ok = (x["ret63"] - n_ret63.reindex(x.index)) > 0
     d20, d50 = (c / x["dma20"] - 1) * 100, (c / x["dma50"] - 1) * 100
     up = (c > x["dma50"]) & (x["dma50"] > x["dma200"])
     s = {
         "Oversold": (c > x["dma200"]) & (x["rsi"] < 35),
+        "MACD turn": (m > ms) & (m.shift(1) <= ms.shift(1)) & (m < 0) & (c > x["dma200"]) & rs_ok,
         "Pullback": up & x["rsi"].between(38, 55) & ((d20.abs() <= 2.5) | (d50.abs() <= 2.5)),
         "Breakout": (c > x["hi20"]) & (x["vr"] >= 1.5) & (c > x["dma50"]),
         "Hammer": p["hammer"],
@@ -88,6 +96,8 @@ def simulate(x, i):
     if not (entry > stop):
         return None
     risk = entry - stop
+    if risk < 0.5 * atr:  # opened almost on the stop: R would be meaningless
+        return None
     target = entry + TARGET_R * risk
     cost_r = entry * COST / risk
     for j in range(i + 1, min(i + 1 + MAX_HOLD, n)):
@@ -169,7 +179,9 @@ def main():
     nifty = yf.download("^NSEI", period=f"{YEARS}y", interval="1d", auto_adjust=True, progress=False)
     if hasattr(nifty.columns, "levels"):
         nifty.columns = nifty.columns.get_level_values(0)
-    regime = regime_series(nifty.dropna(subset=["Close"]))
+    nifty = nifty.dropna(subset=["Close"])
+    regime = regime_series(nifty)
+    n_ret63 = nifty["Close"] / nifty["Close"].shift(63) - 1
 
     trades = {s: [] for s in SETUPS}
     baseline = []
@@ -189,7 +201,7 @@ def main():
                     raise ValueError("not enough history")
                 x = indicators(df)
                 p = candles.patterns(df, x["atr"])
-                sig = signals(x, p)
+                sig = signals(x, p, n_ret63)
                 first_date = min(first_date or x.index[230], x.index[230])
                 reg = regime.reindex(x.index, method="ffill")
                 c, l = x["c"].to_numpy(), x["l"].to_numpy()
