@@ -1571,22 +1571,22 @@ function openChart(ticker, name) {
   }
   embed();
 }
-let avwapCharts = null, lwChart = null, lwCleanup = null;
-async function loadAvwapCharts() {
-  if (avwapCharts) return avwapCharts;
-  try { const r = await fetch(rawUrl('avwap_charts.json'), { cache: 'no-store' }); avwapCharts = r.ok ? await r.json() : {}; }
-  catch (e) { avwapCharts = {}; }
-  return avwapCharts;
+let avwapCharts = {}, lwChart = null, lwCleanup = null;
+async function loadAvwapChart(t) {
+  if (avwapCharts[t]) return avwapCharts[t];
+  try { const r = await fetch(rawUrl('avwap/' + encodeURIComponent(t) + '.json'), { cache: 'no-store' }); avwapCharts[t] = r.ok ? await r.json() : null; }
+  catch (e) { avwapCharts[t] = null; }
+  return avwapCharts[t];
 }
 function loadLW() {
   if (window.LightweightCharts) return Promise.resolve();
   return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
 }
 function clearLW() { if (lwCleanup) { lwCleanup(); lwCleanup = null; } if (lwChart) { lwChart.remove(); lwChart = null; } }
-// Daily candles (last 6 months) with the stock's Heikin Ashi AVWAP lines; 2+ support lines within 3% are shaded as a region
+// 3 years of daily candles with the stock's Heikin Ashi AVWAP lines (coloured like their anchor candle);
+// 2+ support lines within 3% below today's price are shaded as a region
 async function drawAvwapChart(ticker, container, note) {
-  const [D] = await Promise.all([loadAvwapCharts(), loadLW()]);
-  const d = D[ticker];
+  const [d] = await Promise.all([loadAvwapChart(ticker), loadLW()]);
   if (!d || !d.t || !d.t.length || !window.LightweightCharts) return false;
   clearLW();
   container.innerHTML = '';
@@ -1603,23 +1603,26 @@ async function drawAvwapChart(ticker, container, note) {
   lwChart = chart;
   const cs = chart.addCandlestickSeries({ upColor: '#22c55e', downColor: '#f04e4e', borderVisible: false, wickUpColor: '#22c55e', wickDownColor: '#f04e4e' });
   cs.setData(d.t.map((t, i) => ({ time: t, open: d.o[i], high: d.h[i], low: d.l[i], close: d.c[i] })));
-  const legend = [], sup = [];
+  const legend = [], sup = [], marks = [];
   d.lines.forEach(L => {
     const last = L.v[L.v.length - 1];
     if (last === null || last === undefined) return;
     const below = last < cmp, dist = (cmp / last - 1) * 100;
-    const col = below ? '#22c55e' : '#f04e4e';
-    const ser = chart.addLineSeries({ color: col, lineWidth: 2, lineStyle: below ? 0 : 2, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false });
+    const col = L.g ? '#22c55e' : '#f04e4e';
+    const ser = chart.addLineSeries({ color: col, lineWidth: 2, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false });
+    marks.push({ time: L.d, position: L.g ? 'belowBar' : 'aboveBar', color: col, shape: L.g ? 'arrowUp' : 'arrowDown', text: 'anchor' });
     ser.setData(d.t.map((t, i) => L.v[i] === null || L.v[i] === undefined ? { time: t } : { time: t, value: L.v[i] }));
     if (below && dist <= AV_BAND) sup.push(last);
-    legend.push({ last, dist, below, html: '<span style="color:' + col + '">' + (below ? '━' : '┅') + '</span> <b>' + inr(last) + '</b> ' + (below ? 'support' : 'resistance') + ' · ' + Math.abs(dist).toFixed(1) + '% ' + (below ? 'below' : 'above') + ' · anchored ' + fmtD(L.d) + ' (big ' + (L.g ? 'green' : 'red') + ' HA candle' + (L.v[0] === null ? '' : ', before this chart starts') + ')' });
+    legend.push({ last, dist, below, html: '<span style="color:' + col + '">━</span> <b>' + inr(last) + '</b> · ' + (below ? 'support, ' : 'resistance, ') + Math.abs(dist).toFixed(1) + '% ' + (below ? 'below' : 'above') + ' price · anchored ' + fmtD(L.d) + ' (big ' + (L.g ? 'green' : 'red') + ' HA candle)' });
   });
+  const tset = new Set(d.t);
+  cs.setMarkers(marks.filter(m => tset.has(m.time)).sort((a, b) => a.time < b.time ? -1 : 1));
   chart.timeScale().fitContent();
   let band = null;
   if (sup.length >= 2) {
     const top = Math.max(...sup), bot = Math.min(...sup);
     band = document.createElement('div');
-    band.style.cssText = 'position:absolute;pointer-events:none;background:rgba(34,197,94,0.28);border-top:1px solid rgba(34,197,94,0.8);border-bottom:1px solid rgba(34,197,94,0.8);z-index:2';
+    band.style.cssText = 'position:absolute;pointer-events:none;background:rgba(96,165,250,0.25);border-top:1px solid rgba(96,165,250,0.85);border-bottom:1px solid rgba(96,165,250,0.85);z-index:2';
     container.appendChild(band);
     const place = () => {
       const y1 = cs.priceToCoordinate(top), y2 = cs.priceToCoordinate(bot);
@@ -1645,8 +1648,8 @@ async function drawAvwapChart(ticker, container, note) {
     lwCleanup = () => ro.disconnect();
   }
   legend.sort((a, b) => b.last - a.last);
-  note.innerHTML = '<b>AVWAP lines</b> (green solid = support below price, red dashed = resistance above' + (band ? ', shaded = today’s support region of 2+ lines' : '') + '):<br>' +
-    legend.map(z => z.html).join('<br>') + '<br><span class="dim">NSE daily candles, last 6 months, end of day. Use “Open in TradingView” for the live chart.</span>';
+  note.innerHTML = '<b>AVWAP lines</b> — green = anchored at a big green Heikin Ashi candle, red = at a big red one (arrows mark the anchor candles)' + (band ? '; blue band = today’s support region (2+ lines within 3% below price)' : '') + ':<br>' +
+    legend.map(z => z.html).join('<br>') + '<br><span class="dim">NSE daily candles, last 3 years, end of day. Scroll or pinch to zoom. Use “Open in TradingView” for the live chart.</span>';
   return true;
 }
 function closeChart() {

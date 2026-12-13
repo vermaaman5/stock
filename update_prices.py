@@ -6,6 +6,7 @@ Runs daily via GitHub Actions at 9:00 AM IST (3:30 UTC).
 """
 
 import json
+import os
 import math
 import numpy as np
 import yfinance as yf
@@ -158,7 +159,7 @@ def avwap_universe(prices):
     return sorted(mine, key=key, reverse=True)[:AVWAP_N], basis
 
 
-CHART_BARS = 126       # ~6 months of candles in avwap_charts.json
+CHART_BARS = 756       # 3 years of candles per chart file (avwap/<TICKER>.json)
 
 
 def _chart(df, A, ho, hc):
@@ -313,8 +314,10 @@ def main():
         print(f"  Heikin Ashi AVWAPs for {len(universe)} stocks (by {basis})...")
         charts = add_ha_avwaps(prices, universe)
         avwap = {"universe": universe, "basis": basis, "band_pct": AVWAP_BAND}
-        with open("avwap_charts.json", "w") as f:
-            json.dump(charts, f, separators=(",", ":"))
+        os.makedirs("avwap", exist_ok=True)
+        for t, ch in charts.items():
+            with open(f"avwap/{t}.json", "w") as f:
+                json.dump(ch, f, separators=(",", ":"))
     except Exception as e:  # noqa: BLE001
         print(f"  AVWAP step failed: {e}")
 
