@@ -43,7 +43,8 @@ import backtest_variants as bv
 import indicators
 
 KS = (1.5, 2.0, 2.5)
-ENTRIES = ("Bounce", "Bounce+HA", "Reclaim", "Above both")
+ENTRIES = ("Bounce", "Bounce+HA", "Reclaim", "Above both",
+           "Oversold", "Oversold+AV", "MACD turn", "MACD turn+AV")
 FILTERS = ("none", "mkt", "a200")
 STOPS = ("atr", "avwap")
 EXITS = ("3R/40d", "2R/20d", "chand3")
@@ -88,7 +89,7 @@ def ha_frame(df, x, k):
     }
 
 
-def entries(x, f):
+def entries(x, f, rs_ok):
     c, l, atr = x["c"].to_numpy(), x["l"].to_numpy(), x["atr"].to_numpy()
     bull, bear = f["bull"], f["bear"]
     n = len(c)
@@ -102,11 +103,20 @@ def entries(x, f):
         reclaim = (f["bear_age"] >= MIN_AGE) & (c > bear) & prev_below
         both = (c > bull) & (c > bear)
     both_new = both & ~np.concatenate([[True], both[:-1]])
+    # the dashboard's two buy setups, alone and with "above both HA AVWAPs" as a filter
+    a200 = c > x["dma200"].to_numpy()
+    oversold = a200 & (x["rsi"].to_numpy() < 35)
+    m, ms = x["macd"].to_numpy(), x["macd_sig"].to_numpy()
+    turn = np.concatenate([[False], (m[1:] > ms[1:]) & (m[:-1] <= ms[:-1])]) & (m < 0) & a200 & rs_ok
     return {
         "Bounce": (bounce, bull),
         "Bounce+HA": (bounce & f["ha_green"], bull),
         "Reclaim": (reclaim, bear),
         "Above both": (both_new, bull),
+        "Oversold": (oversold, bull),
+        "Oversold+AV": (oversold & both, bull),
+        "MACD turn": (turn, bull),
+        "MACD turn+AV": (turn & both, bull),
     }
 
 
@@ -163,6 +173,7 @@ def main():
         nifty.columns = nifty.columns.get_level_values(0)
     nc = nifty.dropna(subset=["Close"])["Close"]
     risk_off = (nc < nc.rolling(50).mean()) & (nc < nc.rolling(200).mean())
+    n_ret63 = nc / nc.shift(63) - 1
 
     keys = [(k, e, fl, s, ex) for k in KS for e in ENTRIES for fl in FILTERS for s in STOPS for ex in EXITS]
     res = {key: {"IS": [], "OOS": []} for key in keys}
@@ -185,7 +196,7 @@ def main():
                         "a200": (x["c"] > x["dma200"]).to_numpy()}
                 for k in KS:
                     f = ha_frame(df, x, k)
-                    ent = entries(x, f)
+                    ent = entries(x, f, ((x["ret63"] - n_ret63.reindex(x.index)) > 0).to_numpy())
                     for fl, fm in filt.items():
                         for s in STOPS:
                             for ex in EXITS:
@@ -231,7 +242,7 @@ def main():
                    "failed": failed}, fh, separators=(",", ":"))
     print(f"\n{'K':>4} {'entry':11} {'filt':5} {'stop':6} {'exit':7} {'IS n':>5} {'IS R':>6} {'OOS n':>5} {'OOS R':>6} {'eIS':>6} {'eOOS':>6}")
     for r in rows[:25]:
-        print(f"{r['k']:>4} {r['entry']:11} {r['filter']:5} {r['stop']:6} {r['exit']:7} {r['is']['n']:>5} {r['is'].get('avg_r', 0):>6} "
+        print(f"{r['k']:>4} {r['entry']:13} {r['filter']:5} {r['stop']:6} {r['exit']:7} {r['is']['n']:>5} {r['is'].get('avg_r', 0):>6} "
               f"{r['oos']['n']:>5} {r['oos'].get('avg_r', 0):>6} {str(r['edge_is']):>6} {str(r['edge_oos']):>6} {r['robust']}")
     print(f"✓ ha.json — {sum(r['robust'] for r in rows)} robust of {len(rows)}, {len(failed)} failed")
 
