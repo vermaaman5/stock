@@ -1619,7 +1619,7 @@ async function drawAvwapChart(ticker, container, note) {
   if (sup.length >= 2) {
     const top = Math.max(...sup), bot = Math.min(...sup);
     band = document.createElement('div');
-    band.style.cssText = 'position:absolute;pointer-events:none;background:rgba(34,197,94,0.14);border-top:1px solid rgba(34,197,94,0.35);border-bottom:1px solid rgba(34,197,94,0.35);z-index:2';
+    band.style.cssText = 'position:absolute;pointer-events:none;background:rgba(34,197,94,0.28);border-top:1px solid rgba(34,197,94,0.8);border-bottom:1px solid rgba(34,197,94,0.8);z-index:2';
     container.appendChild(band);
     const place = () => {
       const y1 = cs.priceToCoordinate(top), y2 = cs.priceToCoordinate(bot);
