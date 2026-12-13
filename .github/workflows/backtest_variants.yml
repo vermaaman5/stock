@@ -2,6 +2,9 @@ name: Backtest variants
 
 on:
   workflow_dispatch:
+  push:
+    branches: [indicators]
+    paths: [backtest_variants.py, indicators.py]
 
 concurrency:
   group: backtest-variants
@@ -10,7 +13,7 @@ concurrency:
 jobs:
   variants:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     permissions:
       contents: write
 
@@ -39,7 +42,7 @@ jobs:
           if git diff --cached --quiet; then echo "No changes"; exit 0; fi
           git commit -m "chore: variant backtest $(TZ=Asia/Kolkata date +'%Y-%m-%d')"
           for i in 1 2 3; do
-            if git pull --rebase origin main && git push origin HEAD:main; then exit 0; fi
+            if git pull --rebase origin ${{ github.ref_name }} && git push origin HEAD:${{ github.ref_name }}; then exit 0; fi
             git rebase --abort 2>/dev/null || true
             sleep 10
           done

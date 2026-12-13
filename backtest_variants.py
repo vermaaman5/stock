@@ -24,6 +24,7 @@ import pandas as pd
 import yfinance as yf
 
 import candles
+import indicators
 
 YEARS = 5
 COST = 0.0025                 # round-trip cost as a fraction of entry
@@ -40,6 +41,19 @@ ENTRIES = {
     "BullEngulf": "bullish engulfing after a 5-day fall",
     "BullEngulf@200": "bullish engulfing above the 200 DMA",
     "Oversold+candle": "oversold (above 200 DMA, RSI < 35) AND a hammer or bullish engulfing in the last 2 days",
+    # anchored VWAP
+    "AVWAP reclaim 52wHi": "close crosses above the VWAP anchored at the 52-week high (high at least 20 days old)",
+    "AVWAP reclaim SwingHi": "close crosses above the VWAP anchored at the last swing high",
+    "AVWAP bounce 52wLo": "above 50 DMA, low tags the VWAP anchored at the 52-week low (within 0.25 ATR), closes above; held above it the prior 5 days",
+    "AVWAP bounce SwingLo": "above 200 DMA, low tags the VWAP anchored at the last swing low (within 0.25 ATR), closes above; held above it the prior 5 days",
+    "AVWAP all above": "first close above all three AVWAPs (52w high, 52w low, swing high)",
+    # other indicators
+    "MACD cross<0 @200": "MACD crosses above its signal line below zero, price above 200 DMA",
+    "ADX pullback": "ADX ≥ 25 with +DI > −DI, above 50 DMA, RSI 40–50",
+    "Supertrend flip": "Supertrend(10,3) turns up",
+    "Supertrend flip@200": "Supertrend(10,3) turns up, price above 200 DMA",
+    "BB squeeze breakout": "Bollinger width near a 6-month low in the last 5 days, close breaks above the upper band",
+    "Stoch<20 @200": "Stochastic %K crosses above %D from below 20, price above 200 DMA",
 }
 FILTERS = {
     "none": "no filter",
@@ -91,6 +105,7 @@ def prep(df):
     x["vr"] = v / v.shift(1).rolling(20).mean().replace(0, np.nan)
     x["ret21"] = c / c.shift(21) - 1
     x["ret63"] = c / c.shift(63) - 1
+    indicators.add(df, x)
     return x
 
 
@@ -114,8 +129,47 @@ def entries(x, p):
         "BullEngulf@200": p["bull_engulf"] & above200,
         "Oversold+candle": oversold & bull2,
     }
+    out.update(indicator_entries(x))
     valid = x["dma200"].notna() & x["atr"].notna()
     return {k: (v & valid).to_numpy(dtype=bool) for k, v in out.items()}
+
+
+def _cross_up(a, b):
+    return (a > b) & (a.shift(1) <= b.shift(1))
+
+
+def _held_above(c, line, k=5):
+    ok = c > line
+    return ok.shift(1, fill_value=False).rolling(k).sum() == k
+
+
+def indicator_entries(x):
+    c, l, atr = x["c"], x["l"], x["atr"]
+    a200, a50 = c > x["dma200"], c > x["dma50"]
+
+    def bounce(line):
+        return (l - line <= 0.25 * atr) & (c > line) & _held_above(c, line)
+
+    above3 = (c > x["avwap_hi"]) & (c > x["avwap_lo"]) & (c > x["avwap_sh"])
+    sq5 = x["bb_squeeze"].fillna(False).astype(bool).rolling(5).max().fillna(0).astype(bool)
+    k, d = x["stoch_k"], x["stoch_d"]
+    out = {
+        "AVWAP reclaim 52wHi": _cross_up(c, x["avwap_hi"]) & (x["avwap_hi_age"] >= 20),
+        "AVWAP reclaim SwingHi": _cross_up(c, x["avwap_sh"]) & (x["avwap_sh_age"] >= SWING_MIN),
+        "AVWAP bounce 52wLo": a50 & bounce(x["avwap_lo"]) & (x["avwap_lo_age"] >= 40),
+        "AVWAP bounce SwingLo": a200 & bounce(x["avwap_sl"]) & (x["avwap_sl_age"] >= SWING_MIN),
+        "AVWAP all above": above3 & ~above3.shift(1, fill_value=True),
+        "MACD cross<0 @200": _cross_up(x["macd"], x["macd_sig"]) & (x["macd"] < 0) & a200,
+        "ADX pullback": (x["adx"] >= 25) & (x["pdi"] > x["ndi"]) & a50 & x["rsi"].between(40, 50),
+        "Supertrend flip": (x["st_dir"] == 1) & (x["st_dir"].shift(1) == -1),
+        "Supertrend flip@200": (x["st_dir"] == 1) & (x["st_dir"].shift(1) == -1) & a200,
+        "BB squeeze breakout": sq5 & _cross_up(c, x["bb_up"]),
+        "Stoch<20 @200": _cross_up(k, d) & (k.shift(1) < 20) & a200,
+    }
+    return {n: v.fillna(False).astype(bool) for n, v in out.items()}
+
+
+SWING_MIN = 15  # swing anchor at least 15 bars old (10 of them are confirmation)
 
 
 def simulate(a, i, exit_name):
