@@ -1619,13 +1619,17 @@ async function drawAvwapChart(ticker, container, note) {
   if (sup.length >= 2) {
     const top = Math.max(...sup), bot = Math.min(...sup);
     band = document.createElement('div');
-    band.style.cssText = 'position:absolute;left:0;pointer-events:none;background:rgba(34,197,94,0.14);border-top:1px solid rgba(34,197,94,0.35);border-bottom:1px solid rgba(34,197,94,0.35);z-index:2';
+    band.style.cssText = 'position:absolute;pointer-events:none;background:rgba(34,197,94,0.14);border-top:1px solid rgba(34,197,94,0.35);border-bottom:1px solid rgba(34,197,94,0.35);z-index:2';
     container.appendChild(band);
     const place = () => {
       const y1 = cs.priceToCoordinate(top), y2 = cs.priceToCoordinate(bot);
       if (y1 === null || y2 === null) { band.style.display = 'none'; return; }
       band.style.display = 'block';
-      band.style.width = Math.max(0, container.clientWidth - chart.priceScale('right').width()) + 'px';
+      const right = container.clientWidth - chart.priceScale('right').width();
+      const x0 = chart.timeScale().timeToCoordinate(d.t[Math.max(0, d.t.length - 25)]);
+      const left = x0 === null ? 0 : Math.max(0, x0);
+      band.style.left = left + 'px';
+      band.style.width = Math.max(0, right - left) + 'px';
       band.style.top = Math.min(y1, y2) + 'px';
       band.style.height = Math.max(3, Math.abs(y2 - y1)) + 'px';
     };
@@ -1641,7 +1645,7 @@ async function drawAvwapChart(ticker, container, note) {
     lwCleanup = () => ro.disconnect();
   }
   legend.sort((a, b) => b.last - a.last);
-  note.innerHTML = '<b>AVWAP lines</b> (green solid = support below price, red dashed = resistance above' + (band ? ', shaded = support region of 2+ lines' : '') + '):<br>' +
+  note.innerHTML = '<b>AVWAP lines</b> (green solid = support below price, red dashed = resistance above' + (band ? ', shaded = today’s support region of 2+ lines' : '') + '):<br>' +
     legend.map(z => z.html).join('<br>') + '<br><span class="dim">NSE daily candles, last 6 months, end of day. Use “Open in TradingView” for the live chart.</span>';
   return true;
 }
