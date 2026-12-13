@@ -182,13 +182,21 @@ def avwap_lines(new):
         star = bool(x.get("macd_avwap"))
         if not star and not any(fresh for _, _, fresh in hits):
             continue
+        sup = sorted([(z, d) for z, d, _ in hits if d >= 0], key=lambda h: h[1])
+        res = sorted([(z, d) for z, d, _ in hits if d < 0], key=lambda h: -h[1])
+
+        def span(L):
+            vs = [z["v"] for z, _ in L]
+            if len(vs) == 1:
+                return inr(vs[0])
+            lo, hi = inr(min(vs)), inr(max(vs))
+            return (lo if lo == hi else f"{lo}–{hi}") + f" ({len(vs)} lines)"
         parts = []
-        for z, d, _ in sorted(hits, key=lambda h: abs(h[1])):
-            side = "above" if d >= 0 else "below"
-            parts.append(f"{abs(d):.1f}% {side} {inr(z['v'])} ({z['d']} {'🟢' if z['g'] else '🔴'})")
-        txt = f"• <b>{esc(t)}</b>{' (held)' if t in HELD else ''} {inr(c)} — " + ("; ".join(parts) or "")
-        if len(hits) >= 2:
-            txt += " · <i>region</i>"
+        if sup:
+            parts.append(f"on support {span(sup)}, {sup[0][1]:.1f}% below")
+        if res:
+            parts.append(f"resistance {span(res)}, {abs(res[0][1]):.1f}% above")
+        txt = f"• <b>{esc(t)}</b>{' (held)' if t in HELD else ''} {inr(c)} — " + "; ".join(parts)
         if star:
             atr = x.get("atr14") or 0
             low = x.get("ha_region_low")
@@ -200,7 +208,7 @@ def avwap_lines(new):
     out += [i[3] for i in items[:15]] or [f"• No stock came within {band:g}% of a line today."]
     if len(items) > 15:
         out.append(f"• …and {len(items) - 15} more on the dashboard")
-    out.append("🟢/🔴 = anchored at a big green/red Heikin Ashi candle. ⭐ = backtested setup (also valid in a red market).")
+    out.append("⭐ = MACD + AVWAP, the backtested setup (also valid in a red market). Lines and anchors: click the stock on the dashboard.")
     return out
 
 
@@ -225,7 +233,8 @@ def prices_alert():
         mood = "🟢 Risk-on" if a50 and a200 else "🔴 Risk-off — no buy signals" if red else "🟡 Mixed — be selective"
         lines.append(f"Nifty {n['cmp']:,.0f} ({n.get('change_pct', 0):+.2f}%) · {mood}")
 
-    # Holdings
+    # Holdings (shown after buy setups and AVWAP)
+    hold_out = []
     if HELD:
         hl = []
         for t in sorted(HELD):
@@ -249,7 +258,7 @@ def prices_alert():
                 why.append(", ".join(k["bear"]) + " — tighten stop / book part")
             if why:
                 hl.append(f"• <b>{esc(t)}</b> {inr(p['cmp'])}: " + "; ".join(why))
-        lines.append("\n<b>💼 Your holdings</b>")
+        hold_out = ["\n<b>💼 Your holdings</b>"]
         if PORTFOLIO:
             inv = val = day = 0.0
             for h in PORTFOLIO:
@@ -260,10 +269,10 @@ def prices_alert():
                 val += h["qty"] * p["cmp"]
                 day += h["qty"] * (p["cmp"] - (p.get("prev_close") or p["cmp"]))
             if inv:
-                lines.append(f"Value {inr(val)} · today {'+' if day >= 0 else '−'}{inr(abs(day))} "
+                hold_out.append(f"Value {inr(val)} · today {'+' if day >= 0 else '−'}{inr(abs(day))} "
                              f"({day / (val - day) * 100:+.2f}%) · total P&L {'+' if val >= inv else '−'}{inr(abs(val - inv))} "
                              f"({(val / inv - 1) * 100:+.1f}%)")
-        lines += hl or ["• Nothing new. No breakdowns, SL hits or 200 DMA breaks."]
+        hold_out += hl or ["• Nothing new. No breakdowns, SL hits or 200 DMA breaks."]
 
     # Buy setups: Oversold only (the one rule that passed the out-of-sample test), market not red
     buys, watch, bullc = [], [], []
@@ -292,13 +301,9 @@ def prices_alert():
         candle = f" · {', '.join(k['bull'])}" if k["bull"] else ""
         lines.append(f"• <b>{esc(t)}</b>{held} {k['setup']} · {inr(k['c'])} · RSI {k['rsi']:.0f} · stop {inr(st)} · "
                      f"target {inr(tg)} (3R, max 40d){candle}")
-    if watch:
-        lines.append(f"\n<b>👀 Watch — new pullbacks beating Nifty</b>: " + ", ".join(esc(t) for _, t in watch[:10]))
-    if bullc:
-        lines.append(f"\n<b>🕯 Bullish candles above 200 DMA</b>: " +
-                     ", ".join(f"{esc(t)} ({', '.join(k['bull'])})" for _, t, k in bullc[:10]))
-
+    # (pullback and bullish-candle lists dropped: no edge in the backtest; they stay on the dashboard)
     lines += avwap_lines(new)
+    lines += hold_out
 
     # New breakdowns in coverage (excluding holdings, already above)
     bd = [t for t, p in P.items() if t not in HELD and (tech(p) or {}).get("setup") == "Breakdown"
