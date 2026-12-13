@@ -29,6 +29,7 @@ import indicators
 YEARS = 5
 COST = 0.0025                 # round-trip cost as a fraction of entry
 SPLIT = pd.Timestamp("2025-01-01")
+MIN_RISK_ATR = 0.5          # skip trades whose open leaves < 0.5 ATR of risk
 BASE_EVERY = 7                # baseline: a random-ish entry every 7th bar
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -183,6 +184,8 @@ def simulate(a, i, exit_name):
     if not (atr > 0) or not (entry > stop):
         return None
     risk = entry - stop
+    if risk < MIN_RISK_ATR * atr:  # opened almost on the stop: R would be meaningless
+        return None
     cost_r = entry * COST / risk
     if exit_name in ("2R/20d", "3R/40d"):
         mult, hold = (2, 20) if exit_name == "2R/20d" else (3, 40)
@@ -237,7 +240,8 @@ def stats(rs):
     return {"n": int(len(r)), "avg_r": round(float(r.mean()), 3), "win": round(float((r > 0).mean() * 100), 1),
             "pf": round(float(wins / losses), 2) if losses > 0 else None,
             "days": round(float(np.mean([x[1] for x in rs])), 1), "max_loss_streak": int(best),
-            "big_win_pct": round(float((r >= 3).mean() * 100), 1)}
+            "big_win_pct": round(float((r >= 3).mean() * 100), 1),
+            "med_r": round(float(np.median(r)), 3), "max_r": round(float(r.max()), 2)}
 
 
 def main():
