@@ -1610,7 +1610,7 @@ async function drawAvwapChart(ticker, container, note) {
     const below = last < cmp, dist = (cmp / last - 1) * 100;
     const col = L.g ? '#22c55e' : '#f04e4e';
     const ser = chart.addLineSeries({ color: col, lineWidth: 2, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false });
-    marks.push({ time: L.d, position: L.g ? 'belowBar' : 'aboveBar', color: col, shape: L.g ? 'arrowUp' : 'arrowDown', text: 'anchor' });
+    marks.push({ time: L.d, position: L.g ? 'belowBar' : 'aboveBar', color: col, shape: L.g ? 'arrowUp' : 'arrowDown' });
     ser.setData(d.t.map((t, i) => L.v[i] === null || L.v[i] === undefined ? { time: t } : { time: t, value: L.v[i] }));
     if (below && dist <= AV_BAND) sup.push(last);
     legend.push({ last, dist, below, html: '<span style="color:' + col + '">━</span> <b>' + inr(last) + '</b> · ' + (below ? 'support, ' : 'resistance, ') + Math.abs(dist).toFixed(1) + '% ' + (below ? 'below' : 'above') + ' price · anchored ' + fmtD(L.d) + ' (big ' + (L.g ? 'green' : 'red') + ' HA candle)' });
