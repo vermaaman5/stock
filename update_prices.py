@@ -132,6 +132,68 @@ def _candles(df):
         return {"candles": [], "candles_conf": []}
 
 
+AVWAP_N = 100          # stocks covered by AVWAP lines/alerts, largest first
+AVWAP_BAND = 3.0       # % — alert when the close comes within this of a line
+
+
+def avwap_universe(prices):
+    """Top AVWAP_N stocks from stocks.json by market cap (fundamentals.json);
+    falls back to 60-day average traded value until market caps exist."""
+    try:
+        with open("stocks.json") as f:
+            mine = [s["ticker"].strip().upper() for s in json.load(f) if s.get("ticker")]
+    except Exception:  # noqa: BLE001
+        mine = list(prices)
+    mine = [t for t in dict.fromkeys(mine) if t in prices]
+    try:
+        with open("fundamentals.json") as f:
+            mcap = json.load(f).get("mcap", {})
+    except Exception:  # noqa: BLE001
+        mcap = {}
+    if sum(t in mcap for t in mine) >= len(mine) * 0.6:
+        basis, key = "market cap", lambda t: mcap.get(t, 0)
+    else:
+        basis, key = "traded value (market caps not fetched yet)", lambda t: prices[t].get("tv60") or 0
+    return sorted(mine, key=key, reverse=True)[:AVWAP_N], basis
+
+
+def add_ha_avwaps(prices, universe):
+    """Adds tech.ha_av (5 Heikin Ashi AVWAP lines, 3 years) and the MACD + AVWAP
+    region signal. Same rules as backtest_zone.py."""
+    syms = [t + ".NS" for t in universe]
+    raw = yf.download(syms, period="3y", interval="1d", group_by="ticker",
+                      threads=False, progress=False, auto_adjust=False)
+    for t in universe:
+        try:
+            df = completed_bars(raw[t + ".NS"].dropna(subset=["Open", "High", "Low", "Close"]))
+            p, x = prices[t], prices[t].get("tech") or {}
+            if len(df) < 60 or str(df.index[-1].date()) != p["date"]:
+                continue
+            L, A = indicators.ha_lines(df)
+            o, h, l, c = (df[k].to_numpy(dtype=float) for k in ("Open", "High", "Low", "Close"))
+            ho, hc = indicators.heikin_ashi(o, h, l, c)
+            lines = []
+            for j in range(L.shape[1]):
+                a = int(A[-1, j])
+                if a < 0 or L[-1, j] != L[-1, j]:
+                    continue
+                prev_v = L[-2, j] if A[-2, j] == a else None
+                lines.append({"v": _r(L[-1, j]), "pv": _r(prev_v), "d": str(df.index[a].date()),
+                              "g": bool(hc[a] > ho[a])})
+            lines.sort(key=lambda z: z["v"])
+            cmp, atr = p["cmp"], x.get("atr14")
+            x["ha_av"] = lines
+            if atr:
+                near = [z["v"] for z in lines if cmp - 2 * atr <= z["v"] < cmp]
+                x["ha_region_n"] = len(near)
+                x["ha_region_low"] = min(near) if near else None
+                x["macd_avwap"] = bool(x.get("macd_turn") and x.get("dma200") and cmp > x["dma200"]
+                                       and (x.get("rs_3m") or 0) > 0 and len(near) >= 2)
+            p["tech"] = x
+        except Exception as e:  # noqa: BLE001
+            print(f"  AVWAP failed for {t}: {e}")
+
+
 def fetch_index():
     """Nifty 50 levels and returns, for relative strength and market regime."""
     try:
@@ -189,6 +251,7 @@ def fetch_prices(tickers, index=None):
                 "week_52_low": round(float(df["Low"].tail(250).min()), 2),
                 "change_pct": round((last - prev) / prev * 100, 2),
                 "date": str(df.index[-1].date()),
+                "tv60": _r((df["Close"] * df["Volume"]).tail(60).mean() / 1e7),
             }
             try:
                 tech = technicals(df)
@@ -218,6 +281,15 @@ def main():
     index = fetch_index()
     prices, failed = fetch_prices(tickers, index)
 
+    avwap = {}
+    try:
+        universe, basis = avwap_universe(prices)
+        print(f"  Heikin Ashi AVWAPs for {len(universe)} stocks (by {basis})...")
+        add_ha_avwaps(prices, universe)
+        avwap = {"universe": universe, "basis": basis, "band_pct": AVWAP_BAND}
+    except Exception as e:  # noqa: BLE001
+        print(f"  AVWAP step failed: {e}")
+
     output = {
         "updated_at": now_ist.isoformat(),
         "updated_at_readable": now_ist.strftime("%d %b %Y %H:%M IST"),
@@ -225,6 +297,7 @@ def main():
         "prices": prices,
         "failed": failed,
         "total": len(prices),
+        "avwap": avwap,
     }
 
     with open("prices.json", "w") as f:

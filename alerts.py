@@ -100,7 +100,7 @@ CANDLE = {"hammer": ("Hammer", True), "bull_engulf": ("Bullish engulfing", True)
 
 
 def tech(p):
-    """Same rules as techOf() in index.html: Oversold is the only buy setup."""
+    """Same rules as techOf() in index.html: Oversold and MACD turn are the buy setups."""
     x = (p or {}).get("tech")
     if not x:
         return None
@@ -116,6 +116,8 @@ def tech(p):
         setup = "Breakdown"
     elif dma200 and c > dma200 and rsi is not None and rsi < 35:
         setup = "Oversold"
+    elif x.get("macd_turn") and dma200 and c > dma200 and (x.get("rs_3m") or 0) > 0:
+        setup = "MACD turn"
     elif trend == "up" and rsi is not None and 38 <= rsi <= 55 and (
             (d20 is not None and abs(d20) <= 2.5) or (d50 is not None and abs(d50) <= 2.5)):
         setup = "Pullback"
@@ -125,7 +127,7 @@ def tech(p):
         setup = "Extended"
     atr = x.get("atr14")
     plan = None
-    if setup == "Oversold" and atr:
+    if setup in ("Oversold", "MACD turn") and atr:
         stop = c - 2 * atr
         plan = (stop, c + 3 * (c - stop))
     cdl = [(n, False) for n in x.get("candles", [])] + [(n, True) for n in x.get("candles_conf", [])]
@@ -153,6 +155,53 @@ def inr(v):
     if head:
         parts.insert(0, head)
     return "₹" + ",".join(parts + [tail]) if parts else "₹" + tail
+
+
+def avwap_lines(new):
+    """Stocks whose close came within the band of a Heikin Ashi AVWAP line today
+    (and weren't within it yesterday), plus ⭐ MACD turn + AVWAP region setups."""
+    av = new.get("avwap") or {}
+    U, band = av.get("universe") or [], av.get("band_pct", 3.0)
+    if not U:
+        return []
+    P = new.get("prices", {})
+    items = []
+    for t in U:
+        p = P.get(t) or {}
+        x = p.get("tech") or {}
+        L = x.get("ha_av") or []
+        if not p or not L:
+            continue
+        c, pc = p["cmp"], p.get("prev_close")
+        hits = []
+        for z in L:
+            d = (c / z["v"] - 1) * 100
+            if abs(d) <= band:
+                was = bool(z.get("pv") and pc and abs((pc / z["pv"] - 1) * 100) <= band)
+                hits.append((z, d, not was))
+        star = bool(x.get("macd_avwap"))
+        if not star and not any(fresh for _, _, fresh in hits):
+            continue
+        parts = []
+        for z, d, _ in sorted(hits, key=lambda h: abs(h[1])):
+            side = "above" if d >= 0 else "below"
+            parts.append(f"{abs(d):.1f}% {side} {inr(z['v'])} ({z['d']} {'🟢' if z['g'] else '🔴'})")
+        txt = f"• <b>{esc(t)}</b>{' (held)' if t in HELD else ''} {inr(c)} — " + ("; ".join(parts) or "")
+        if len(hits) >= 2:
+            txt += " · <i>region</i>"
+        if star:
+            atr = x.get("atr14") or 0
+            low = x.get("ha_region_low")
+            stop = min(max(low - 0.5 * atr, c - 4 * atr), c - 0.5 * atr) if low and atr else c - 2 * atr
+            txt = txt.replace("• ", "• ⭐ ", 1) + f"\n   MACD turn + AVWAP region · stop {inr(stop)} (below region) · target {inr(c + 3 * (c - stop))} (3R, max 40d)"
+        items.append(((0 if star else 1), -len(hits), min([abs(d) for _, d, _ in hits] or [9]), txt))
+    items.sort()
+    out = [f"\n<b>📐 AVWAP — within {band:g}% of a line · top {len(U)} by {esc(av.get('basis', 'market cap'))} ({len(items)})</b>"]
+    out += [i[3] for i in items[:15]] or [f"• No stock came within {band:g}% of a line today."]
+    if len(items) > 15:
+        out.append(f"• …and {len(items) - 15} more on the dashboard")
+    out.append("🟢/🔴 = anchored at a big green/red Heikin Ashi candle. ⭐ = backtested setup (also valid in a red market).")
+    return out
 
 
 def prices_alert():
@@ -223,7 +272,7 @@ def prices_alert():
         if not k:
             continue
         k0 = tech(O.get(t))
-        if k["setup"] == "Oversold" and not (k0 and k0["setup"] == "Oversold"):
+        if k["setup"] in ("Oversold", "MACD turn") and not (k0 and k0["setup"] == k["setup"]):
             buys.append((k["rs"] if k["rs"] is not None else -99, t, k))
         elif k["setup"] == "Pullback" and not (k0 and k0["setup"] == "Pullback") and (k["rs"] or -1) > 0:
             watch.append((k["rs"], t))
@@ -232,7 +281,7 @@ def prices_alert():
     buys.sort(reverse=True)
     watch.sort(reverse=True)
     bullc.sort(reverse=True)
-    lines.append(f"\n<b>🎯 Buy setups — oversold above 200 DMA ({len(buys)})</b>")
+    lines.append(f"\n<b>🎯 Buy setups — Oversold / MACD turn ({len(buys)})</b>")
     if red:
         lines.append("• Market is red — skip new buys (every setup lost money in red markets in the backtest).")
     elif not buys:
@@ -241,13 +290,15 @@ def prices_alert():
         st, tg = k["plan"]
         held = " (held)" if t in HELD else ""
         candle = f" · {', '.join(k['bull'])}" if k["bull"] else ""
-        lines.append(f"• <b>{esc(t)}</b>{held} {inr(k['c'])} · RSI {k['rsi']:.0f} · stop {inr(st)} · "
+        lines.append(f"• <b>{esc(t)}</b>{held} {k['setup']} · {inr(k['c'])} · RSI {k['rsi']:.0f} · stop {inr(st)} · "
                      f"target {inr(tg)} (3R, max 40d){candle}")
     if watch:
         lines.append(f"\n<b>👀 Watch — new pullbacks beating Nifty</b>: " + ", ".join(esc(t) for _, t in watch[:10]))
     if bullc:
         lines.append(f"\n<b>🕯 Bullish candles above 200 DMA</b>: " +
                      ", ".join(f"{esc(t)} ({', '.join(k['bull'])})" for _, t, k in bullc[:10]))
+
+    lines += avwap_lines(new)
 
     # New breakdowns in coverage (excluding holdings, already above)
     bd = [t for t, p in P.items() if t not in HELD and (tech(p) or {}).get("setup") == "Breakdown"

@@ -19,6 +19,7 @@ import pandas as pd
 
 SWING = 10
 YEAR = 252
+HA_LOOKBACK, HA_N, HA_SPACING, HA_MIN_RATIO, HA_MIN_AGE = 756, 5, 20, 1.5, 3
 
 
 def _avwap(tp, vol, anchor):
@@ -152,3 +153,54 @@ def add(df, x=None):
     out["stoch_k"] = fk.rolling(3).mean()
     out["stoch_d"] = out["stoch_k"].rolling(3).mean()
     return out
+
+
+def heikin_ashi(o, h, l, c):
+    hc = (o + h + l + c) / 4
+    ho = np.empty_like(hc)
+    ho[0] = (o[0] + c[0]) / 2
+    for i in range(1, len(hc)):
+        ho[i] = (ho[i - 1] + hc[i - 1]) / 2
+    return ho, hc
+
+
+def ha_lines(df):
+    """Heikin Ashi multi-anchor AVWAPs. Returns (L, A): L[i, j] = value at bar i of the
+    j-th line (NaN if fewer anchors), A[i, j] = its anchor bar index (-1 if none).
+    Anchors = the HA_N most prominent HA candles of the past HA_LOOKBACK bars (body ≥
+    HA_MIN_RATIO × the 20-day average body before it), ≥ HA_SPACING bars apart and
+    ≥ HA_MIN_AGE bars old. No lookahead."""
+    o, h, l, c = (np.array(df[s], dtype=float) for s in ("Open", "High", "Low", "Close"))
+    v = np.nan_to_num(np.array(df["Volume"], dtype=float), nan=0.0)
+    ho, hc = heikin_ashi(o, h, l, c)
+    body = np.abs(hc - ho)
+    avg = pd.Series(body).rolling(20).mean().shift(1).to_numpy()
+    with np.errstate(invalid="ignore", divide="ignore"):
+        ratio = np.where(avg > 0, body / avg, np.nan)
+    cand = np.flatnonzero(ratio >= HA_MIN_RATIO)
+    tp = (h + l + c) / 3
+    pv = np.concatenate([[0.0], np.cumsum(tp * v)])
+    cv = np.concatenate([[0.0], np.cumsum(v)])
+    n = len(c)
+    L = np.full((n, HA_N), np.nan)
+    A = np.full((n, HA_N), -1)
+    prev_key = None
+    chosen = []
+    for i in range(n):
+        lo, hi = i - HA_LOOKBACK, i - HA_MIN_AGE
+        win = cand[(cand > lo) & (cand <= hi)]
+        key = (win[0], win[-1], len(win)) if len(win) else None
+        if key != prev_key:  # re-pick only when the candidate set changes
+            prev_key = key
+            chosen = []
+            for k in win[np.argsort(-ratio[win], kind="stable")]:
+                if all(abs(k - q) >= HA_SPACING for q in chosen):
+                    chosen.append(k)
+                    if len(chosen) == HA_N:
+                        break
+        for j, a in enumerate(chosen):
+            den = cv[i + 1] - cv[a]
+            if den > 0:
+                L[i, j] = (pv[i + 1] - pv[a]) / den
+                A[i, j] = a
+    return L, A

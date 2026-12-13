@@ -494,7 +494,7 @@ td.num, th.num { text-align:right; white-space:nowrap; }
             <input class="si" type="text" id="tc-q" placeholder="Search…" oninput="renderTechnicals()">
           </div>
           <select id="tc-setup" onchange="renderTechnicals()">
-            <option value="long">Buy setups (Oversold, MACD turn)</option>
+            <option value="long">Buy setups (MACD + AVWAP, Oversold, MACD turn)</option>
             <option value="Pullback">Watch: pullbacks</option>
             <option value="bullc">Bullish candles</option>
             <option value="bearc">Bearish candles</option>
@@ -516,13 +516,13 @@ td.num, th.num { text-align:right; white-space:nowrap; }
           <thead><tr>
             <th>Ticker</th><th class="num">CMP ₹</th><th class="num">Today</th><th>60 days</th><th>Trend</th>
             <th class="num">vs 20 / 50 / 200 DMA</th><th class="num">RSI</th><th class="num">RS 3M</th><th class="num">Vol ×</th><th class="num">ATR</th>
-            <th class="num" title="Price vs anchored VWAPs: from the 52-week high, 52-week low, last swing high, last swing low. Context only — AVWAP setups showed no reliable edge in the backtest.">vs AVWAP · 52wH / 52wL / swH / swL</th>
+            <th class="num" title="Top 100 by market cap: % from the 3 nearest Heikin Ashi AVWAP lines (▲ anchored at a big green HA candle, ▼ at a big red one); bold = within 3%. Other stocks: 52-week high / low / swing high / swing low AVWAPs.">vs AVWAP (nearest)</th>
             <th>Setup</th><th>Candle</th><th>Plan: stop · 3R target · qty</th>
           </tr></thead>
           <tbody id="tc-body"></tbody>
         </table>
       </div>
-      <div class="pf-note"><b>Buy setups</b> (only when the market bar isn’t red): <b>Oversold</b> — above the 200 DMA with RSI under 35. <b>MACD turn</b> — MACD crosses above its signal line while still below zero, price above the 200 DMA, stock beating Nifty over 3 months. These two beat random entries in both 2020–24 and 2025–26. <b>AVWAP</b> column: % above (+) or below (−) the anchored VWAPs; bold = price within 1.5% of one. Context only — AVWAP entries didn’t beat random in the backtest. <b>Plan:</b> buy near the next open, stop 2×ATR below today’s close, target 3× the risk (or trail a stop 3×ATR below the highest close), exit after 40 days if neither is hit; quantity sized so a stop-out loses your risk per trade (capped at 25% of capital). <b>Pullback</b> = watch (small edge, broke even in 2025–26). <b>Breakout</b> = momentum info only (no edge vs random). <b>Candles</b>: ✓ means confirmed by the next day’s close; hover a candle for its backtested record. Bearish candles on stocks you hold are exit warnings, not short signals. End-of-day data; check the live chart before acting.</div>
+      <div class="pf-note"><b>Buy setups</b> (only when the market bar isn’t red): <b>Oversold</b> — above the 200 DMA with RSI under 35. <b>MACD turn</b> — MACD crosses above its signal line while still below zero, price above the 200 DMA, stock beating Nifty over 3 months. These two beat random entries in both 2020–24 and 2025–26. <b>⭐ MACD + AVWAP</b> — a MACD turn with 2+ Heikin Ashi AVWAP lines in the 2 ATR below price (top 100 stocks by market cap); stop just below that region, 3R target. Best result in the backtest (2025–26: 41% win, +0.28R vs −0.08R random) and it did better without the market filter, so it isn’t held back on red days. <b>AVWAP</b> column: % from the 3 nearest lines, bold = within 3% (that’s when Telegram alerts you). <b>Plan:</b> buy near the next open, stop 2×ATR below today’s close, target 3× the risk (or trail a stop 3×ATR below the highest close), exit after 40 days if neither is hit; quantity sized so a stop-out loses your risk per trade (capped at 25% of capital). <b>Pullback</b> = watch (small edge, broke even in 2025–26). <b>Breakout</b> = momentum info only (no edge vs random). <b>Candles</b>: ✓ means confirmed by the next day’s close; hover a candle for its backtested record. Bearish candles on stocks you hold are exit warnings, not short signals. End-of-day data; check the live chart before acting.</div>
     </div>
   </div>
 
@@ -2048,6 +2048,11 @@ function techOf(t) {
     k.setup = 'Oversold'; k.kind = red ? 'wait' : 'long';
     k.why = 'Above the 200 DMA with RSI ' + rsi + (red ? ' — but the market is red, so wait' : ' — the one setup that passed the backtest');
   }
+  else if (x.macd_avwap) {
+    // backtest: works with or without the market filter (better without), so not held back in a red market
+    k.setup = 'MACD + AVWAP'; k.kind = 'long'; k.region = true;
+    k.why = 'MACD crossed up below zero with ' + x.ha_region_n + ' Heikin Ashi AVWAP lines in the 2 ATR below — the strongest backtested setup';
+  }
   else if (x.macd_turn && x.dma200 && c > x.dma200 && x.rs_3m !== null && x.rs_3m !== undefined && x.rs_3m > 0) {
     k.setup = 'MACD turn'; k.kind = red ? 'wait' : 'long';
     k.why = 'MACD crossed up below zero, above the 200 DMA, beating Nifty by ' + x.rs_3m + '% over 3M' + (red ? ' — but the market is red, so wait' : ' — passed the backtest in both periods');
@@ -2060,7 +2065,8 @@ function techOf(t) {
   k.bullC = k.cdl.some(z => CANDLE[z.n] && CANDLE[z.n].bull);
   k.bearC = k.cdl.some(z => CANDLE[z.n] && !CANDLE[z.n].bull);
   if (k.kind === 'long' && x.atr14) {
-    const stop = c - 2 * x.atr14, risk = c - stop;
+    const a = x.atr14;
+    const stop = k.region && x.ha_region_low ? Math.min(Math.max(x.ha_region_low - 0.5 * a, c - 4 * a), c - 0.5 * a) : c - 2 * a, risk = c - stop;
     const byRisk = Math.floor(swing.capital * swing.risk / 100 / risk);
     const byCap = Math.floor(swing.capital * 0.25 / c);
     k.plan = { stop, target: c + 3 * risk, qty: Math.max(0, Math.min(byRisk, byCap)), capped: byCap < byRisk };
@@ -2076,8 +2082,8 @@ function techSpark(arr, trend) {
   return '<svg class="spark" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '"><polyline fill="none" stroke="' + col + '" stroke-width="1.3" points="' + pts + '"/></svg>';
 }
 const TREND_B = { up: '<span class="b b-bullish">Uptrend</span>', down: '<span class="b b-bearish">Downtrend</span>', side: '<span class="b b-neutral">Sideways</span>' };
-const SETUP_B = { Oversold: 'b-buy', 'MACD turn': 'b-buy', Pullback: 'b-neutral', Breakout: 'b-low', Breakdown: 'b-high', Extended: 'b-medium' };
-const SETUP_L = { Oversold: 'Oversold · buy', 'MACD turn': 'MACD turn · buy', Pullback: 'Pullback · watch', Breakout: 'Breakout · info', Breakdown: 'Breakdown', Extended: 'Extended' };
+const SETUP_B = { 'MACD + AVWAP': 'b-buy', Oversold: 'b-buy', 'MACD turn': 'b-buy', Pullback: 'b-neutral', Breakout: 'b-low', Breakdown: 'b-high', Extended: 'b-medium' };
+const SETUP_L = { 'MACD + AVWAP': '⭐ MACD + AVWAP · buy', Oversold: 'Oversold · buy', 'MACD turn': 'MACD turn · buy', Pullback: 'Pullback · watch', Breakout: 'Breakout · info', Breakdown: 'Breakdown', Extended: 'Extended' };
 const CANDLE = {
   hammer: { label: 'Hammer', bull: true, tip: 'Long lower shadow after a fall: buyers pushed back from the lows' },
   bull_engulf: { label: 'Bullish engulfing', bull: true, tip: 'Green body swallowed the previous red body after a fall' },
@@ -2087,6 +2093,14 @@ const CANDLE = {
 };
 const AVWAP_L = { hi: '52-week high', lo: '52-week low', sh: 'last swing high', sl: 'last swing low' };
 function avwapTxt(x, c) {
+  if (x && x.ha_av && x.ha_av.length) {
+    // Heikin Ashi lines (top 100 by market cap): nearest first, bold inside the alert band
+    return x.ha_av.map(z => ({ z, d: pd_(c, z.v) })).sort((a, b) => Math.abs(a.d) - Math.abs(b.d)).slice(0, 3).map(({ z, d }) => {
+      const near = Math.abs(d) <= 3;
+      return '<span class="' + (d >= 0 ? 'pos' : 'neg') + '"' + (near ? ' style="font-weight:600;text-decoration:underline dotted"' : '') +
+        ' title="AVWAP anchored at the big ' + (z.g ? 'green' : 'red') + ' Heikin Ashi candle of ' + z.d + ': ₹' + z.v + (near ? ' — within 3%' : '') + '">' + (z.g ? '▲' : '▼') + (d >= 0 ? '+' : '') + d.toFixed(1) + '</span>';
+    }).join(' / ') + (x.ha_region_n >= 2 ? ' <span class="dim" title="' + x.ha_region_n + ' lines within 2 ATR below price">region</span>' : '');
+  }
   if (!x || x.avwap_hi === undefined) return '<span class="dim">—</span>';
   return ['hi', 'lo', 'sh', 'sl'].map(a => {
     const v = x['avwap_' + a], d = pd_(c, v);
@@ -2146,9 +2160,9 @@ function renderTechnicals() {
     mc('Bullish candles', cnt(x => x.k.bullC), 'g', 'hammer / engulfing') + mc('Bearish candles', cnt(x => x.k.bearC), 'r', 'star / hanging / engulfing');
   const f = document.getElementById('tc-setup').value, scope = document.getElementById('tc-scope').value;
   const sec = secEl.value, q = document.getElementById('tc-q').value.trim().toUpperCase();
-  const pri = { Oversold: 0, 'MACD turn': 0.5, Pullback: 1, Breakout: 2, Breakdown: 3, Extended: 4 };
+  const pri = { 'MACD + AVWAP': -1, Oversold: 0, 'MACD turn': 0.5, Pullback: 1, Breakout: 2, Breakdown: 3, Extended: 4 };
   const rows = all.filter(({ st, k }) =>
-      (f === 'all' || (f === 'long' ? (k.setup === 'Oversold' || k.setup === 'MACD turn') : f === 'down' ? k.trend === 'down' : f === 'bullc' ? k.bullC : f === 'bearc' ? k.bearC : k.setup === f)) &&
+      (f === 'all' || (f === 'long' ? (k.setup === 'Oversold' || k.setup === 'MACD turn' || k.setup === 'MACD + AVWAP') : f === 'down' ? k.trend === 'down' : f === 'bullc' ? k.bullC : f === 'bearc' ? k.bearC : k.setup === f)) &&
       (scope === 'all' || held.has(st.ticker)) && (!sec || st.sector === sec) &&
       (!q || st.ticker.includes(q) || (st.name || '').toUpperCase().includes(q)))
     .sort((a, b) => (pri[a.k.setup] ?? 9) - (pri[b.k.setup] ?? 9) || (b.k.x.rs_3m ?? -999) - (a.k.x.rs_3m ?? -999));

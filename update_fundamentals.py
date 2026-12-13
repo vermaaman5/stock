@@ -75,6 +75,15 @@ def fetch_one(ticker):
     return quarters
 
 
+def market_cap(ticker):
+    """Market cap in ₹ crore (shares × price), or None."""
+    try:
+        v = yf.Ticker(ticker + ".NS").fast_info["marketCap"]
+        return num(v)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def main():
     ist = timezone(timedelta(hours=5, minutes=30))
     now = datetime.now(ist)
@@ -83,9 +92,10 @@ def main():
 
     try:
         with open("fundamentals.json") as f:
-            old = json.load(f).get("data", {})
+            prev = json.load(f)
     except (FileNotFoundError, json.JSONDecodeError):
-        old = {}
+        prev = {}
+    old, mcap = prev.get("data", {}), dict(prev.get("mcap", {}))
 
     data, failed = {}, []
     for i, t in enumerate(tickers, 1):
@@ -106,6 +116,9 @@ def main():
                     print(f"  ✗ {t}: {e}")
                 else:
                     time.sleep(3)
+        m = market_cap(t)
+        if m:
+            mcap[t] = m  # keeps the previous value if today's lookup fails
         time.sleep(0.7)
         if i % 25 == 0:
             print(f"  … {i}/{len(tickers)}")
@@ -119,6 +132,7 @@ def main():
         "updated_at_readable": now.strftime("%d %b %Y %H:%M IST"),
         "units": "INR crore (eps in INR)",
         "data": data,
+        "mcap": {t: v for t, v in mcap.items() if t in tickers},
         "failed": failed,
     }
     with open("fundamentals.json", "w") as f:
