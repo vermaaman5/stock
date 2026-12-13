@@ -518,6 +518,11 @@ details.howto[open] > div { margin-top:6px; line-height:1.6; }
     </div>
     <div class="divider"></div>
     <div class="sec">
+      <div class="sec-hdr"><span class="sec-title">Live signal record</span><span class="dim" style="font-size:11px" id="sig-sub"></span></div>
+      <div id="sig-panel"></div>
+    </div>
+    <div class="divider"></div>
+    <div class="sec">
       <div class="sec-hdr"><span class="sec-title">Research</span><span class="dim" style="font-size:11px">Background — open when you need it</span></div>
       <details class="research"><summary>Sector rotation vs Nifty <span class="dim">· click a sector to filter the setups</span></summary>
       <div class="tw">
@@ -587,6 +592,24 @@ details.howto[open] > div { margin-top:6px; line-height:1.6; }
     <div class="metrics" id="pf-metrics"></div>
     <div class="divider"></div>
     <div class="sec">
+      <div class="sec-hdr">
+        <span class="sec-title">Trade journal · swing trades you took</span>
+        <div class="toolbar"><button class="btn" onclick="openTradeModal()">+ Log a trade</button></div>
+      </div>
+      <div class="metrics" id="tj-metrics"></div>
+      <div class="tw">
+        <table>
+          <thead><tr>
+            <th>Ticker</th><th>Setup</th><th>Entry</th><th class="num">Qty</th><th class="num">Stop · Target</th><th class="num">CMP / Exit</th>
+            <th class="num">R</th><th class="num">P&amp;L ₹</th><th class="num">Days</th><th>Status</th><th></th>
+          </tr></thead>
+          <tbody id="tj-body"></tbody>
+        </table>
+      </div>
+      <div class="pf-note">Log a trade with “Took it” on a buy setup (Technicals) or “+ Log a trade”. R = profit or loss in multiples of the amount you risked (entry − stop). Open risk = what you’d lose if every open trade hit its stop now. Like holdings, the journal stays in this browser and goes to GitHub only encrypted when you Sync — then Telegram can remind you when a trade hits its stop, its target or day 40.</div>
+    </div>
+    <div class="divider"></div>
+    <div class="sec">
       <div class="pf-grid">
         <div class="pf-card">
           <div class="alert-panel-title">Needs attention</div>
@@ -645,6 +668,31 @@ details.howto[open] > div { margin-top:6px; line-height:1.6; }
     <div class="modal-foot">
       <button class="btn" onclick="closeOverlay('pf-overlay')">Cancel</button>
       <button class="btn btn-accent" onclick="savePfHolding()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- TRADE JOURNAL MODAL -->
+<div class="overlay" id="tj-overlay">
+  <div class="modal">
+    <div class="modal-title" id="tj-title">Log a trade</div>
+    <div class="fg">
+      <div class="frow"><label>NSE ticker *</label><input type="text" id="tj-ticker" placeholder="NTPC"></div>
+      <div class="frow"><label>Setup</label><select id="tj-setup"><option>MACD + AVWAP</option><option>MACD turn</option><option>Oversold</option><option>Other</option></select></div>
+      <div class="frow"><label>Entry date *</label><input type="date" id="tj-edate"></div>
+      <div class="frow"><label>Entry price ₹ *</label><input type="number" id="tj-entry" min="0" step="0.05"></div>
+      <div class="frow"><label>Quantity *</label><input type="number" id="tj-qty" min="1" step="1"></div>
+      <div class="frow"><label>Stop ₹ *</label><input type="number" id="tj-stop" min="0" step="0.05"></div>
+      <div class="frow"><label>Target ₹</label><input type="number" id="tj-target" min="0" step="0.05" placeholder="3R if empty"></div>
+      <div class="frow"><label>Notes</label><input type="text" id="tj-notes" placeholder="why you took it"></div>
+      <div class="frow"><label>Exit date (to close)</label><input type="date" id="tj-xdate"></div>
+      <div class="frow"><label>Exit price ₹ (to close)</label><input type="number" id="tj-exit" min="0" step="0.05"></div>
+      <div class="frow full"><div class="pf-note" id="tj-msg" style="margin-top:0"></div></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="tj-del" onclick="deleteTrade()" style="margin-right:auto">Delete</button>
+      <button class="btn" onclick="closeOverlay('tj-overlay')">Cancel</button>
+      <button class="btn btn-accent" onclick="saveTrade()">Save</button>
     </div>
   </div>
 </div>
@@ -996,6 +1044,7 @@ async function refreshAll() {
   await fetchPrices();
   await fetchFundamentals();
   await fetchBacktest();
+  await fetchSignals();
 }
 
 // ═══════════════════════════════════════════════
@@ -1715,6 +1764,145 @@ function touchPf() { pfUpdatedAt = Date.now(); savePfLocal(); }
 function savePf() { touchPf(); }
 function closeOverlay(id) { document.getElementById(id).classList.remove('open'); }
 
+// ── TRADE JOURNAL (swing trades actually taken; synced inside the encrypted portfolio file)
+const TJ_KEY = 'mkts_trades_v1';
+let trades = [], tjEditing = null;
+function loadTrades() { try { trades = JSON.parse(localStorage.getItem(TJ_KEY) || '[]') || []; } catch(e) { trades = []; } }
+function saveTrades() { try { localStorage.setItem(TJ_KEY, JSON.stringify(trades)); } catch(e) {} touchPf(); }
+function weekdaysBetween(a, b) {   // trading days from a to b, a's day counted as day 1 (holidays ignored)
+  const d0 = new Date(a + 'T00:00:00'), d1 = new Date(b + 'T00:00:00');
+  if (isNaN(d0) || isNaN(d1) || d1 < d0) return 0;
+  let n = 0;
+  for (let d = new Date(d0); d <= d1; d.setDate(d.getDate() + 1)) if (d.getDay() % 6) n++;
+  return n;
+}
+function tradeState(tr) {
+  const p = livePrices[tr.ticker] || null, risk = tr.entry - tr.stop;
+  const closed = tr.exit !== null && tr.exit !== undefined && tr.exit !== '';
+  const px = closed ? +tr.exit : p ? p.cmp : null;
+  const r = px !== null && risk > 0 ? (px - tr.entry) / risk : null;
+  const asOf = closed ? (tr.exit_date || TODAY_STR) : (p && p.date) || TODAY_STR;
+  const days = weekdaysBetween(tr.entry_date, asOf);
+  const flags = [];
+  if (!closed && p) {
+    if (p.day_low !== undefined && p.day_low <= tr.stop) flags.push(['stop hit', 'neg']);
+    if (tr.target && p.day_high !== undefined && p.day_high >= tr.target) flags.push(['target hit', 'pos']);
+    if (days >= 40) flags.push(['day 40 — exit', 'neg']);
+  }
+  return { closed, px, r, days, flags, pnl: px !== null ? (px - tr.entry) * tr.qty : null,
+           openRisk: closed ? 0 : Math.max(0, ((p ? p.cmp : tr.entry) - tr.stop) * tr.qty) };
+}
+function renderJournal() {
+  const body = document.getElementById('tj-body');
+  if (!body) return;
+  const S = trades.map(tr => ({ tr, s: tradeState(tr) }));
+  const open = S.filter(x => !x.s.closed), closed = S.filter(x => x.s.closed);
+  const risk = open.reduce((a, x) => a + x.s.openRisk, 0);
+  const wins = closed.filter(x => x.s.r > 0).length;
+  const avgR = closed.length ? closed.reduce((a, x) => a + x.s.r, 0) / closed.length : null;
+  const pnl = closed.reduce((a, x) => a + (x.s.pnl || 0), 0);
+  document.getElementById('tj-metrics').innerHTML =
+    mc('Open trades', open.length, '', open.filter(x => x.s.flags.length).length + ' need action') +
+    mc('Open risk', risk ? inrShort(risk) : '₹0', risk > swing.capital * 0.05 ? 'r' : '', swing.capital ? (risk / swing.capital * 100).toFixed(1) + '% of capital' : '') +
+    mc('Closed trades', closed.length, '', closed.length ? Math.round(wins / closed.length * 100) + '% winners' : 'none yet') +
+    mc('Avg R · P&L', avgR === null ? '—' : (avgR >= 0 ? '+' : '') + avgR.toFixed(2) + 'R', avgR === null ? '' : avgR >= 0 ? 'g' : 'r', closed.length ? (pnl >= 0 ? '+' : '−') + inrShort(Math.abs(pnl)).replace('−', '') + ' realised' : '');
+  if (!S.length) { body.innerHTML = '<tr><td colspan="11"><div class="empty">No trades logged yet. Use “Took it” next to a buy setup on the Technicals page, or “+ Log a trade”.</div></td></tr>'; return; }
+  const ord = [...open.sort((a, b) => b.s.flags.length - a.s.flags.length || (a.tr.entry_date < b.tr.entry_date ? 1 : -1)),
+               ...closed.sort((a, b) => (a.tr.exit_date < b.tr.exit_date ? 1 : -1))];
+  body.innerHTML = ord.map(({ tr, s }) => {
+    const i = trades.indexOf(tr), t = esc(tr.ticker);
+    const rTxt = s.r === null ? '—' : '<span class="' + (s.r >= 0 ? 'pos' : 'neg') + '">' + (s.r >= 0 ? '+' : '') + s.r.toFixed(2) + 'R</span>';
+    const status = s.closed ? '<span class="b b-neutral">closed ' + esc(tr.exit_date || '') + '</span>'
+      : s.flags.length ? s.flags.map(f => '<span class="b ' + (f[1] === 'pos' ? 'b-buy' : 'b-bearish') + '">' + f[0] + '</span>').join(' ') : '<span class="b b-medium">open</span>';
+    return '<tr' + (s.closed ? ' style="opacity:0.75"' : '') + '><td><span class="tk" onclick="openChart(\'' + t + '\',\'' + t + '\')">' + t + '</span>' + (tr.notes ? '<div class="dim" style="font-size:10px">' + esc(tr.notes) + '</div>' : '') + '</td>' +
+      '<td>' + esc(tr.setup || '') + '</td><td class="mono">' + inr(tr.entry, 2) + '<div class="dim" style="font-size:10px">' + esc(tr.entry_date) + '</div></td>' +
+      '<td class="num mono">' + (+tr.qty).toLocaleString('en-IN') + '</td>' +
+      '<td class="num mono">' + inr(tr.stop) + ' · ' + (tr.target ? inr(tr.target) : '—') + '</td>' +
+      '<td class="num mono">' + inr(s.px, 2) + '</td><td class="num mono">' + rTxt + '</td>' +
+      '<td class="num">' + (s.pnl === null ? '—' : signed(s.pnl, inr(Math.abs(s.pnl)).replace('₹', '₹'))) + '</td>' +
+      '<td class="num mono">' + s.days + '</td><td>' + status + '</td>' +
+      '<td><button class="btn btn-sm" onclick="openTradeModal(' + i + ')">' + (s.closed ? 'Edit' : 'Close / edit') + '</button></td></tr>';
+  }).join('');
+}
+function openTradeModal(i, pre) {
+  tjEditing = (i === undefined || i === null) ? null : i;
+  const tr = tjEditing !== null ? trades[tjEditing] : Object.assign({ ticker: '', setup: 'MACD + AVWAP', entry_date: TODAY_STR, entry: '', qty: '', stop: '', target: '', notes: '', exit_date: '', exit: '' }, pre || {});
+  const v = (id, x) => { document.getElementById(id).value = x ?? ''; };
+  v('tj-ticker', tr.ticker); v('tj-setup', tr.setup || 'Other'); v('tj-edate', tr.entry_date); v('tj-entry', tr.entry); v('tj-qty', tr.qty);
+  v('tj-stop', tr.stop); v('tj-target', tr.target); v('tj-notes', tr.notes); v('tj-xdate', tr.exit_date); v('tj-exit', tr.exit);
+  document.getElementById('tj-title').textContent = tjEditing !== null ? (tr.exit ? 'Edit trade' : 'Close or edit trade') : 'Log a trade';
+  document.getElementById('tj-del').style.display = tjEditing !== null ? '' : 'none';
+  document.getElementById('tj-msg').textContent = tjEditing !== null && !tr.exit ? 'To close it, fill in the exit date and price.' : pre ? 'Filled in from the setup’s plan. Change anything that differs from your actual fill.' : '';
+  document.getElementById('tj-overlay').classList.add('open');
+}
+function saveTrade() {
+  const g = id => document.getElementById(id).value.trim();
+  const tr = { ticker: g('tj-ticker').toUpperCase(), setup: g('tj-setup'), entry_date: g('tj-edate'), entry: parseFloat(g('tj-entry')),
+               qty: parseInt(g('tj-qty'), 10), stop: parseFloat(g('tj-stop')), target: parseFloat(g('tj-target')) || null, notes: g('tj-notes'),
+               exit_date: g('tj-xdate') || null, exit: g('tj-exit') === '' ? null : parseFloat(g('tj-exit')) };
+  const msg = document.getElementById('tj-msg');
+  if (!tr.ticker || !tr.entry_date || !(tr.entry > 0) || !(tr.qty > 0) || !(tr.stop > 0)) { msg.textContent = 'Fill in ticker, entry date, entry price, quantity and stop.'; return; }
+  if (tr.stop >= tr.entry) { msg.textContent = 'The stop must be below the entry price.'; return; }
+  if (!tr.target) tr.target = Math.round((tr.entry + 3 * (tr.entry - tr.stop)) * 100) / 100;
+  if ((tr.exit === null) !== (!tr.exit_date)) { msg.textContent = 'To close the trade, fill in both the exit date and the exit price.'; return; }
+  if (tjEditing !== null) trades[tjEditing] = Object.assign(trades[tjEditing], tr); else trades.push(Object.assign({ id: Date.now() }, tr));
+  saveTrades();
+  closeOverlay('tj-overlay');
+  rerenderActive();
+}
+function deleteTrade() {
+  if (tjEditing === null) return;
+  const msg = document.getElementById('tj-msg');
+  if (msg.dataset.confirm !== String(tjEditing)) { msg.dataset.confirm = String(tjEditing); msg.textContent = 'Click Delete again to remove this trade for good.'; return; }
+  delete msg.dataset.confirm;
+  trades.splice(tjEditing, 1);
+  saveTrades();
+  closeOverlay('tj-overlay');
+  rerenderActive();
+}
+function tookIt(t) {
+  const k = techOf(t);
+  const pl = k && k.plan;
+  openTradeModal(null, { ticker: t, setup: k && ['MACD + AVWAP', 'MACD turn', 'Oversold'].includes(k.setup) ? k.setup : 'Other',
+    entry: k ? k.c : '', stop: pl ? Math.round(pl.stop * 100) / 100 : '', target: pl ? Math.round(pl.target * 100) / 100 : '', qty: pl ? pl.qty : '' });
+}
+
+// ── LIVE SIGNAL RECORD (signals.json, written by track_signals.py each evening)
+let signals = null;
+const SIG_BT = { 'MACD + AVWAP': '43% win, +0.33R', 'MACD turn': '36% win, +0.06R', 'Oversold': '38% win, +0.07R' };
+async function fetchSignals() {
+  try { const r = await fetch(rawUrl('signals.json'), { cache: 'no-store' }); signals = r.ok ? await r.json() : null; } catch(e) { signals = null; }
+  rerenderActive();
+}
+function renderSignals() {
+  const el = document.getElementById('sig-panel');
+  if (!el) return;
+  const S = (signals && signals.signals) || [];
+  document.getElementById('sig-sub').textContent = signals && signals.started ? 'every buy signal since ' + signals.started + ', followed with the backtest rules' : '';
+  if (!S.length) { el.innerHTML = '<div class="pf-note" style="margin-top:0">Tracking starts with the next evening price update: every buy signal gets paper-traded with the backtest rules (next open, same stop, 3R target, 40 days), so you can see if the edge holds live.</div>'; return; }
+  const card = name => {
+    const all = S.filter(s => s.setup === name), cl = all.filter(s => s.status === 'closed'), op = all.filter(s => s.status === 'open' || s.status === 'pending');
+    const w = cl.filter(s => s.r > 0).length, avg = cl.length ? cl.reduce((a, s) => a + s.r, 0) / cl.length : null;
+    return '<div class="mc"><div class="mc-label">' + (name === 'MACD + AVWAP' ? '⭐ ' : '') + name + '</div><div class="mc-val' + (avg === null ? '' : avg >= 0 ? ' g' : ' r') + '">' + (avg === null ? '—' : (avg >= 0 ? '+' : '') + avg.toFixed(2) + 'R') + '</div>' +
+      '<div class="mc-sub">' + cl.length + ' closed' + (cl.length ? ' · ' + Math.round(w / cl.length * 100) + '% win' : '') + ' · ' + op.length + ' open<br>backtest 2025–26: ' + SIG_BT[name] + '</div></div>';
+  };
+  const st = s => s.status === 'pending' ? '<span class="b b-medium">enters next open</span>'
+    : s.status === 'open' ? '<span class="b b-medium">open · day ' + s.days + '</span>'
+    : s.status === 'skipped' ? '<span class="b b-neutral" title="' + esc(s.note || '') + '">skipped</span>'
+    : '<span class="b ' + (s.r > 0 ? 'b-buy' : 'b-bearish') + '">' + esc(s.exit_why) + '</span>';
+  const R = s => s.status === 'closed' ? s.r : s.r_now;
+  const rows = [...S].sort((a, b) => (a.signal_date < b.signal_date ? 1 : -1)).slice(0, 100).map(s => {
+    const t = esc(s.ticker), r = R(s);
+    return '<tr><td><span class="tk" onclick="openChart(\'' + t + '\',\'' + t + '\')">' + t + '</span></td><td>' + esc(s.setup) + '</td><td class="mono">' + esc(s.signal_date) + '</td>' +
+      '<td class="num mono">' + (s.entry ? inr(s.entry, 2) : '—') + '</td><td class="num mono">' + inr(s.stop) + ' · ' + (s.target ? inr(s.target) : '—') + '</td>' +
+      '<td class="num mono">' + (r === undefined || r === null ? '—' : '<span class="' + (r >= 0 ? 'pos' : 'neg') + '">' + (r >= 0 ? '+' : '') + r.toFixed(2) + 'R</span>') + '</td><td>' + st(s) + '</td>' +
+      '<td>' + (s.status === 'pending' || s.status === 'open' ? '<button class="btn btn-sm" onclick="tookIt(\'' + t + '\')">Took it</button>' : '') + '</td></tr>';
+  }).join('');
+  el.innerHTML = '<div class="metrics">' + ['MACD + AVWAP', 'MACD turn', 'Oversold'].map(card).join('') + '</div>' +
+    '<details class="research"><summary>All tracked signals (' + S.length + ')</summary><div class="tw"><table><thead><tr><th>Ticker</th><th>Setup</th><th>Signal</th><th class="num">Entry</th><th class="num">Stop · Target</th><th class="num">R</th><th>Status</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></details>' +
+    '<div class="pf-note">Paper record, before costs: entry at the next day’s open, the setup’s stop, 3R target, exit at day 40. A few months of signals are needed before the numbers mean much.</div>';
+}
+
 // Make sure a held ticker is in Coverage so the price script fetches it.
 function ensureCoverage(t, name, sector) {
   if (stocks.some(s => s.ticker === t)) return false;
@@ -1766,6 +1954,7 @@ function pfRows() {
 }
 
 function renderPortfolio() {
+  renderJournal();
   const rows = pfRows();
   const priced = rows.filter(r => r.val !== null);
   const inv = rows.reduce((a, r) => a + r.inv, 0);
@@ -2246,6 +2435,7 @@ function renderRegime() {
 }
 function renderTechnicals() {
   renderRegime();
+  renderSignals();
   renderRotation();
   renderBacktest();
   const held = new Set(holdings.map(h => h.ticker));
@@ -2287,7 +2477,7 @@ function renderTechnicals() {
       '<td class="num">' + fPct(x.rs_3m) + '</td>' +
       '<td style="white-space:nowrap">' + avwapTxt(x, k.c) + '</td>' +
       '<td>' + (k.setup || !cdl ? setupBadge(k) : '') + cdl + '</td>' +
-      '<td>' + (pl ? '<div class="plan"><b>' + inr(pl.stop) + '</b> · <b>' + inr(pl.target) + '</b> · <b>' + pl.qty.toLocaleString('en-IN') + '</b>' + (pl.capped ? ' <span class="dim">(25% cap)</span>' : '') + '<br>risk ' + inr(pl.qty * (k.c - pl.stop)) + ' · value ' + inrShort(pl.qty * k.c) + ' · max 40 days</div>' : '<span class="dim">' + (k.kind === 'avoid' || k.kind === 'wait' ? esc(k.why) : '—') + '</span>') + '</td></tr>';
+      '<td>' + (pl ? '<div class="plan"><b>' + inr(pl.stop) + '</b> · <b>' + inr(pl.target) + '</b> · <b>' + pl.qty.toLocaleString('en-IN') + '</b>' + (pl.capped ? ' <span class="dim">(25% cap)</span>' : '') + '<br>risk ' + inr(pl.qty * (k.c - pl.stop)) + ' · value ' + inrShort(pl.qty * k.c) + ' · max 40 days <button class="btn btn-sm" style="margin-left:4px" onclick="tookIt(\'' + t + '\')">Took it</button></div>' : '<span class="dim">' + (k.kind === 'avoid' || k.kind === 'wait' ? esc(k.why) : '—') + '</span>') + '</td></tr>';
   }).join('');
 }
 
@@ -2494,7 +2684,7 @@ async function pfKey(pass, salt) {
 async function encryptPf() {
   const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await pfKey(cfg.pfPass, salt);
-  const plain = new TextEncoder().encode(JSON.stringify({ holdings, updated_at: pfUpdatedAt }));
+  const plain = new TextEncoder().encode(JSON.stringify({ holdings, trades, updated_at: pfUpdatedAt }));
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain);
   return { v: 1, kdf: 'PBKDF2-SHA256', iter: PF_ITER, cipher: 'AES-256-GCM', salt: b64e(salt), iv: b64e(iv), ct: b64e(ct), updated_at: pfUpdatedAt };
 }
@@ -2512,6 +2702,7 @@ async function pullPortfolio() {
     pfRemoteTs = f.updated_at || 0;
     if (pfRemoteTs <= pfUpdatedAt) return;
     const d = await decryptPf(f, cfg.pfPass);
+    if (Array.isArray(d.trades)) { trades = d.trades; try { localStorage.setItem(TJ_KEY, JSON.stringify(trades)); } catch(e) {} }
     if (Array.isArray(d.holdings)) {
       holdings = d.holdings;
       pfUpdatedAt = d.updated_at || pfRemoteTs;
@@ -2529,12 +2720,13 @@ async function pullPortfolio() {
 // ═══════════════════════════════════════════════
 loadLocal();
 loadPf();
+loadTrades();
 renderSummary();
 updatePills();
 
 // Always load research data and prices from the repo; token is only needed to sync edits back.
 loadSwing();
-pullFromGitHub().then(() => fetchPrices()).then(() => fetchFundamentals()).then(() => fetchBacktest()).then(() => migrateTickers());
+pullFromGitHub().then(() => fetchPrices()).then(() => fetchFundamentals()).then(() => fetchBacktest()).then(() => fetchSignals()).then(() => migrateTickers());
 </script>
 </body>
 </html>

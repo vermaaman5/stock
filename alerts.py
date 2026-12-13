@@ -30,11 +30,11 @@ CHAT = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
 PASSPHRASE = os.environ.get("PORTFOLIO_PASSPHRASE", "")
 
 
-def load_portfolio():
+def load_portfolio_payload():
     """Decrypt portfolio.enc.json (written by the dashboard's Sync) with the
     PORTFOLIO_PASSPHRASE secret. PBKDF2-SHA256 -> AES-256-GCM, same as the browser."""
     if not PASSPHRASE:
-        return []
+        return {}
     try:
         import base64
         import hashlib
@@ -43,15 +43,17 @@ def load_portfolio():
             enc = json.load(f)
         key = hashlib.pbkdf2_hmac("sha256", PASSPHRASE.encode(), base64.b64decode(enc["salt"]), int(enc["iter"]), 32)
         plain = AESGCM(key).decrypt(base64.b64decode(enc["iv"]), base64.b64decode(enc["ct"]), None)
-        return json.loads(plain).get("holdings", [])
+        return json.loads(plain)
     except FileNotFoundError:
         print("No portfolio.enc.json yet — click Sync on the dashboard after setting a passphrase.")
     except Exception as e:  # noqa: BLE001
         print(f"Could not decrypt portfolio.enc.json ({type(e).__name__}) — check the PORTFOLIO_PASSPHRASE secret.")
-    return []
+    return {}
 
 
-PORTFOLIO = load_portfolio()
+_PF = load_portfolio_payload()
+PORTFOLIO = _PF.get("holdings", []) or []
+TRADES = [t for t in (_PF.get("trades") or []) if t.get("exit") in (None, "")]  # open journal trades
 HELD = {h["ticker"].upper() for h in PORTFOLIO if h.get("ticker")} or \
     {t.strip().upper() for t in os.environ.get("TELEGRAM_HOLDINGS", "").split(",") if t.strip()}
 FORCE = os.environ.get("ALERT_FORCE", "") == "1"
@@ -190,6 +192,20 @@ def avwap_summary(new):
     return {"sup": [t for _, t in sorted(sup)], "res": [t for _, t in sorted(res)], "stars": stars}
 
 
+def trading_days(start, end):
+    """Weekdays from start to end, start counted as day 1 (exchange holidays ignored)."""
+    try:
+        d0, d1 = datetime.strptime(start, "%Y-%m-%d"), datetime.strptime(end, "%Y-%m-%d")
+    except (TypeError, ValueError):
+        return 0
+    from datetime import timedelta
+    n, d = 0, d0
+    while d <= d1:
+        n += d.weekday() < 5
+        d += timedelta(days=1)
+    return n
+
+
 def names(ts, n=15):
     return ", ".join(esc(t) for t in ts[:n]) + (f" +{len(ts) - n} more" if len(ts) > n else "")
 
@@ -240,6 +256,22 @@ def prices_alert():
             tag = "MACD" if k["setup"] == "MACD turn" else "oversold"
             bl.append(f"🎯 <b>{esc(t)}</b> ({tag}) {inr(k['c'])} · SL {inr(st)} · T {inr(tg)}")
     lines += bl or ["🎯 No buy setups" + (" (market red)" if red and buys else "")]
+
+    # Open trades from the journal: remind when one hits its stop, its target or day 40
+    for tr in TRADES:
+        p = P.get(str(tr.get("ticker", "")).upper())
+        if not p:
+            continue
+        t, why = esc(tr["ticker"]), None
+        days = trading_days(tr.get("entry_date"), nd)
+        if p.get("day_low") is not None and p["day_low"] <= tr["stop"]:
+            why = f"🛑 <b>{t}</b> hit your stop {inr(tr['stop'])} — close it in the journal"
+        elif tr.get("target") and p.get("day_high") is not None and p["day_high"] >= tr["target"]:
+            why = f"✅ <b>{t}</b> hit your target {inr(tr['target'])}"
+        elif days >= 40:
+            why = f"⏰ <b>{t}</b> day {days} — time exit"
+        if why:
+            lines.append(why)
 
     # AVWAP: names only — details are on the dashboard
     if av["sup"]:

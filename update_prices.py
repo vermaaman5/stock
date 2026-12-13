@@ -272,6 +272,7 @@ def fetch_prices(tickers, index=None):
             prices[t] = {
                 "cmp": round(last, 2),
                 "prev_close": round(prev, 2),
+                "day_open": round(float(df["Open"].iloc[-1]), 2),
                 "day_high": round(float(df["High"].iloc[-1]), 2),
                 "day_low": round(float(df["Low"].iloc[-1]), 2),
                 "week_52_high": round(float(df["High"].tail(250).max()), 2),
