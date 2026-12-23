@@ -12,7 +12,7 @@ Needs GitHub secrets (Settings → Secrets and variables → Actions):
   TELEGRAM_HOLDINGS    optional fallback if you don't use the encrypted portfolio:
                        comma-separated tickers, e.g. "BEML,COALINDIA,DBL"
 
-Only alerts on NEW data: if the price file's close date hasn't changed since
+Only alerts on NEW data: if the price file's close date isn't newer than in
 the previous run, nothing is sent. Set ALERT_FORCE=1 to send anyway.
 """
 
@@ -210,6 +210,28 @@ def names(ts, n=15):
     return ", ".join(esc(t) for t in ts[:n]) + (f" +{len(ts) - n} more" if len(ts) > n else "")
 
 
+def why_no_setups(P):
+    """Why no stock qualifies today, plus the nearest candidates."""
+    K = {t: k for t, k in ((t, tech(p)) for t, p in P.items()) if k and k["rsi"] is not None}
+    out = []
+    active = sorted(t for t, k in K.items() if k["setup"] in ("Oversold", "MACD turn"))
+    if active:
+        out.append(f"   Still active from before: {names(active, 5)}")
+    up = {t for t, k in K.items() if (k["d200"] or 0) > 0}
+    low = [t for t, k in K.items() if k["rsi"] < 35]
+    near = sorted((k["rsi"], t) for t, k in K.items() if t in up and k["rsi"] >= 35)[:3]
+    out.append(f"   RSI &lt; 35: {len(low)} stocks, {len(set(low) & up)} above 200 DMA"
+               + (". Closest: " + ", ".join(f"{esc(t)} {r:.0f}" for r, t in near) if near else ""))
+    turns = []
+    for t, k in sorted(K.items()):
+        if not P[t]["tech"].get("macd_turn") or t in active:
+            continue
+        miss = ([] if t in up else ["below 200 DMA"]) + ([] if (k["rs"] or 0) > 0 else ["lagging Nifty"])
+        turns.append(f"{esc(t)} ({', '.join(miss) or (k['setup'] or 'other').lower()})")
+    out.append("   MACD turns: " + ("; ".join(turns[:4]) + (f" +{len(turns) - 4} more" if len(turns) > 4 else "") if turns else "none"))
+    return out
+
+
 def prices_alert():
     new, old = load("prices.json", {}), load("prices_prev.json", None)
     if old is None:
@@ -217,8 +239,8 @@ def prices_alert():
         return
     stocks = {s["ticker"]: s for s in load("stocks.json", [])}
     nd, od = close_date(new), close_date(old)
-    if nd and nd == od and not FORCE:
-        print(f"No new close since last run ({nd}) — no alert.")
+    if nd and od and nd <= od and not FORCE:
+        print(f"No newer close than last run ({nd} vs {od}) — no alert.")
         return
     P, O = new.get("prices", {}), old.get("prices", {})
     try:
@@ -255,7 +277,12 @@ def prices_alert():
             st, tg = k["plan"]
             tag = "MACD" if k["setup"] == "MACD turn" else "oversold"
             bl.append(f"🎯 <b>{esc(t)}</b> ({tag}) {inr(k['c'])} · SL {inr(st)} · T {inr(tg)}")
-    lines += bl or ["🎯 No buy setups" + (" (market red)" if red and buys else "")]
+    if not bl:
+        if red and buys:
+            bl = [f"🎯 No buy setups (market red, {len(buys)} held back)"]
+        else:
+            bl = ["🎯 No new buy setups"] + why_no_setups(P)
+    lines += bl
 
     # Open trades from the journal: remind when one hits its stop, its target or day 40
     for tr in TRADES:

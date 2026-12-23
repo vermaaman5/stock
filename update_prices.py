@@ -296,6 +296,22 @@ def fetch_prices(tickers, index=None):
         raise SystemExit(f"Aborting: {len(failed)}/{len(tickers)} failed — likely rate-limited by Yahoo")
     return prices, failed
 
+def keep_newer(prices, index, old):
+    """Late-night Yahoo runs can come back without the latest close. Keep the saved
+    entry for any stock (and Nifty) whose saved close date is newer than the fetched one.
+    Returns how many stocks were kept."""
+    kept = 0
+    for t, p in prices.items():
+        o = (old.get("prices") or {}).get(t) or {}
+        if (o.get("date") or "") > (p.get("date") or ""):
+            prices[t] = o
+            kept += 1
+    for k, o in (old.get("index") or {}).items():
+        if (o.get("date") or "") > ((index.get(k) or {}).get("date") or ""):
+            index[k] = o
+    return kept
+
+
 def main():
     IST = timezone(timedelta(hours=5, minutes=30))
     now_ist = datetime.now(IST)
@@ -308,6 +324,18 @@ def main():
 
     index = fetch_index()
     prices, failed = fetch_prices(tickers, index)
+
+    try:
+        with open("prices.json") as f:
+            old = json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        old = {}
+    kept = keep_newer(prices, index, old)
+    if kept:
+        print(f"  Yahoo returned an older close for {kept}/{len(prices)} stocks — kept the saved prices")
+    if prices and kept == len(prices):
+        print("  Nothing newer than the saved file — prices.json left unchanged")
+        return
 
     avwap = {}
     try:
