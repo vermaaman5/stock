@@ -1,1 +1,1 @@
-{"last_date":"2026-12-24","signals":[{"id":"2026-12-24-ADANIPORTS","ticker":"ADANIPORTS","setup":"Oversold","signal_date":"2026-12-24","signal_close":1797.3,"atr":40.89,"stop":1715.52,"status":"pending"}],"started":"2026-12-11"}
+{"last_date":"2026-12-28","signals":[{"id":"2026-12-24-ADANIPORTS","ticker":"ADANIPORTS","setup":"Oversold","signal_date":"2026-12-24","signal_close":1797.3,"atr":40.89,"stop":1715.52,"status":"open","entry_date":"2026-12-28","entry":1801.8,"risk":86.28,"target":2060.64,"days":1,"last":1835.8,"r_now":0.39}],"started":"2026-12-11"}
